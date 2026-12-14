@@ -2763,5 +2763,47 @@
     "state": "Veneto",
     "country": "Italy",
     "countryCode": "IT"
+  },
+  "44.6830,7.8950": {
+    "location": "Bra",
+    "county": "Cuneo",
+    "state": "Piedmont",
+    "country": "Italy",
+    "countryCode": "IT"
+  },
+  "44.6820,7.8938": {
+    "location": "Bra",
+    "county": "Cuneo",
+    "state": "Piedmont",
+    "country": "Italy",
+    "countryCode": "IT"
+  },
+  "43.0734,12.6151": {
+    "location": "Assisi",
+    "county": "Perugia",
+    "state": "Umbria",
+    "country": "Italy",
+    "countryCode": "IT"
+  },
+  "43.9986,12.4336": {
+    "location": "Verucchio",
+    "county": "Rimini",
+    "state": "Emilia-Romagna",
+    "country": "Italy",
+    "countryCode": "IT"
+  },
+  "43.9841,12.4216": {
+    "location": "Verucchio",
+    "county": "Rimini",
+    "state": "Emilia-Romagna",
+    "country": "Italy",
+    "countryCode": "IT"
+  },
+  "44.4078,8.9310": {
+    "location": "Genoa",
+    "county": "Genoa",
+    "state": "",
+    "country": "Italy",
+    "countryCode": "IT"
   }
 }
