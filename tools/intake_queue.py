@@ -2,14 +2,20 @@
 """Coda dei contributi esterni: foto in attesa di moderazione.
 
 Le foto arrivano dal bot Telegram dei contributori (plugin Hermes in
-`hermes/plugins/masonry_contrib/`) e restano in quarantena in `incoming/`,
-fuori dal repository e fuori dal sito, finche' l'amministratore non decide:
+`hermes/plugins/masonry_contrib/`) oppure dall'app iPhone (`tools/intake_api.py`)
+e restano in quarantena in `incoming/`, fuori dal repository e fuori dal sito,
+finche' l'amministratore non decide:
 
     incoming/
       contributors.json   chi ha contribuito (dati personali: mai in git)
       submissions.json    una voce per foto, con stato e decisione
+      app_accounts.json   email e hash della password, solo per l'app
+      app_sessions.json   sessioni dell'app (hash del token, mai il token)
       files/              i file ricevuti, intatti, EXIF compreso
       originals/          gli originali dei contributi gia' entrati nell'archivio
+
+Il bot non cambia: `submit` scrive `channel: "telegram"` se non gli si dice
+altro. L'app scrive `channel: "app"` e un profilo `app:{id}`, senza chat Telegram.
 
 Due cancelli distinti, come nel resto dell'archivio: `accept` ammette il
 contributo, `apply` lo fa passare dalla pipeline di ingest e lo trasforma in un
@@ -42,9 +48,11 @@ import argparse
 import contextlib
 import fcntl
 import hashlib
+import hmac
 import json
 import re
 import os
+import secrets
 import shutil
 import struct
 import subprocess
@@ -52,7 +60,7 @@ import sys
 import tempfile
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -70,6 +78,14 @@ DAILY_LIMIT = 30
 
 ROLES = ("Student", "PhD candidate", "Researcher", "Professional")
 STATUSES = ("pending", "accepted", "rejected", "ingested")
+CHANNELS = ("telegram", "app")
+# Tag che lo studente puo' allegare dall'app: solo il vocabolario, non testo libero.
+MAX_APP_TAGS = 8
+MIN_PASSWORD = 8
+# Un corso dura piu' di tre mesi: il token nel portachiavi non deve scadere a meta'.
+SESSION_DAYS = 180
+APP_ACCOUNTS = "app_accounts.json"
+APP_SESSIONS = "app_sessions.json"
 
 # Il profilo Hermes che possiede il bot dei contributori: le notifiche partono
 # da li', cosi' lo studente le riceve nella stessa chat in cui ha caricato.
@@ -326,7 +342,11 @@ def register_contributor(user_id: str, username: str, fields: dict[str, Any]) ->
 
 
 def get_contributor(user_id: str) -> dict[str, Any] | None:
-    return load_contributors().get(contributor_key(user_id))
+    """Profilo dal id Telegram, oppure da un id gia' completo `app:…`."""
+    key = str(user_id)
+    if not key.startswith("app:"):
+        key = contributor_key(user_id)
+    return load_contributors().get(key)
 
 
 # --------------------------------------------------------------------------
@@ -512,6 +532,253 @@ def send_to_contributor(telegram_user_id: str, text: str) -> bool:
     return result.returncode == 0
 
 
+# --------------------------------------------------------------------------
+# Account dell'app
+#
+# Separati da Telegram: l'id del profilo e' `app:{uuid}`, non `telegram:{id}`.
+# La password non sta nel profilo (quello lo legge anche il resoconto) ma in
+# app_accounts.json, e in app_sessions.json finisce solo l'hash del token.
+
+
+def vocabulary_tags() -> list[str]:
+    """Lista `TAGS` di src/vocabulary.ts, letta come in propose_tags.vocabulary."""
+    source = (ROOT / "src" / "vocabulary.ts").read_text(encoding="utf-8")
+    block = re.search(r"export const TAGS = \[(.*?)\];", source, re.S)
+    return re.findall(r"'([^']+)'", block.group(1)) if block else []
+
+
+def normalize_tags(tags: list[str] | None) -> list[str]:
+    """Tag ammessi, nell'ordine scelto, senza ripetizioni. Lista vuota se non ce ne sono."""
+    if not tags:
+        return []
+    allowed = set(vocabulary_tags())
+    chosen: list[str] = []
+    for raw in tags:
+        value = str(raw).strip()
+        if not value:
+            continue
+        if value not in allowed:
+            raise IntakeError("bad_tag", f"Tag non previsto: {value}.")
+        if value not in chosen:
+            chosen.append(value)
+    if len(chosen) > MAX_APP_TAGS:
+        raise IntakeError("too_many_tags", f"Al massimo {MAX_APP_TAGS} tag.")
+    return chosen
+
+
+def load_app_accounts() -> dict[str, dict[str, Any]]:
+    return _load(INCOMING / APP_ACCOUNTS, {})
+
+
+def load_app_sessions() -> list[dict[str, Any]]:
+    return _load(INCOMING / APP_SESSIONS, [])
+
+
+def _email(value: str) -> str:
+    return (value or "").strip().lower()
+
+
+def _valid_email(value: str) -> bool:
+    return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value))
+
+
+def invite_matches(code: str) -> bool:
+    """Vero se il codice e' quello del corso, o se il corso e' aperto (codice vuoto)."""
+    expected = invite_code()
+    if not expected:
+        return True
+    given = "".join((code or "").split()).upper()
+    if len(given) != len(expected):
+        return False
+    return hmac.compare_digest(given, expected)
+
+
+def hash_password(password: str) -> str:
+    salt = os.urandom(16)
+    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    return f"scrypt${salt.hex()}${digest.hex()}"
+
+
+def password_matches(password: str, stored: str) -> bool:
+    try:
+        scheme, salt_hex, digest_hex = stored.split("$", 2)
+        if scheme != "scrypt":
+            return False
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(digest_hex)
+    except (ValueError, TypeError):
+        return False
+    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    return hmac.compare_digest(digest, expected)
+
+
+def _dummy_password_hash() -> str:
+    """Hash vero, di una password che nessuno usa: serve solo a pareggiare i tempi del login."""
+    global _DUMMY_PASSWORD_HASH
+    if not _DUMMY_PASSWORD_HASH:
+        _DUMMY_PASSWORD_HASH = hash_password("not-a-real-password")
+    return _DUMMY_PASSWORD_HASH
+
+
+_DUMMY_PASSWORD_HASH = ""
+
+
+def _profile_fields(fields: dict[str, Any]) -> dict[str, str]:
+    first, last = (fields.get("firstName") or "").strip(), (fields.get("lastName") or "").strip()
+    affiliation = (fields.get("affiliation") or "").strip()
+    role = (fields.get("role") or "").strip()
+    if not (first and last and affiliation):
+        raise IntakeError("missing_fields", "Servono nome, cognome e affiliazione.")
+    if role not in ROLES:
+        raise IntakeError("bad_role", f"Il ruolo deve essere uno fra: {', '.join(ROLES)}.")
+    if not fields.get("acceptTerms"):
+        raise IntakeError(
+            "terms_not_accepted",
+            "Per caricare foto bisogna accettare la licenza CC BY 4.0 e l'informativa privacy.",
+        )
+    language = _language(fields.get("language")) or "it"
+    return {
+        "firstName": first[:80],
+        "lastName": last[:80],
+        "affiliation": affiliation[:160],
+        "role": role,
+        "orcid": (fields.get("orcid") or "").strip()[:40],
+        "lab": (fields.get("lab") or "").strip()[:160],
+        "language": language,
+    }
+
+
+def _new_session(sessions: list[dict[str, Any]], contributor_id: str) -> str:
+    """Aggiunge una sessione e restituisce il token in chiaro. Il file tiene solo l'hash.
+
+    Va chiamata dentro `locked()`: non prende il lucchetto da sola, perche' flock
+    sullo stesso processo non si puo' annidare.
+    """
+    token = secrets.token_urlsafe(32)
+    stamp = now()
+    expires = (datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS)).replace(microsecond=0).isoformat()
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    kept: list[dict[str, Any]] = []
+    mine: list[dict[str, Any]] = []
+    for row in sessions:
+        if row.get("expiresAt", "") < stamp:
+            continue
+        if row.get("contributorId") == contributor_id:
+            mine.append(row)
+        else:
+            kept.append(row)
+    kept.extend(mine[-9:])
+    kept.append({
+        "tokenHash": digest,
+        "contributorId": contributor_id,
+        "createdAt": stamp,
+        "expiresAt": expires,
+    })
+    sessions[:] = kept
+    return token
+
+
+def register_app_account(fields: dict[str, Any]) -> dict[str, Any]:
+    """Crea profilo `app:…`, account e una sessione. Restituisce token e profilo."""
+    if not invite_matches(str(fields.get("inviteCode") or "")):
+        raise IntakeError("bad_invite", "Codice d'invito non valido.")
+    profile = _profile_fields(fields)
+    email = _email(str(fields.get("email") or ""))
+    password = str(fields.get("password") or "")
+    if not _valid_email(email):
+        raise IntakeError("bad_email", "Serve un indirizzo email valido.")
+    if len(password) < MIN_PASSWORD:
+        raise IntakeError("bad_password", f"La password deve avere almeno {MIN_PASSWORD} caratteri.")
+    with locked():
+        accounts = load_app_accounts()
+        if email in accounts:
+            raise IntakeError("email_taken", "Questa email e' gia' registrata.")
+        key = f"app:{uuid.uuid4().hex}"
+        stamp = now()
+        contributor = {
+            "id": key,
+            "createdAt": stamp,
+            "blocked": False,
+            "updatedAt": stamp,
+            "acceptedTermsAt": stamp,
+            "email": email,
+            **profile,
+        }
+        contributors = load_contributors()
+        contributors[key] = contributor
+        _save(INCOMING / "contributors.json", contributors)
+        accounts[email] = {
+            "email": email,
+            "passwordHash": hash_password(password),
+            "contributorId": key,
+            "createdAt": stamp,
+        }
+        _save(INCOMING / APP_ACCOUNTS, accounts)
+        sessions = load_app_sessions()
+        token = _new_session(sessions, key)
+        _save(INCOMING / APP_SESSIONS, sessions)
+    return {"token": token, "contributor": contributor}
+
+
+def login_app_account(email: str, password: str) -> dict[str, Any]:
+    email = _email(email)
+    account = load_app_accounts().get(email)
+    # Un'email sconosciuta passa comunque da scrypt, cosi' non risponde piu' in fretta.
+    stored = account.get("passwordHash") if account else _dummy_password_hash()
+    contributor = load_contributors().get(account["contributorId"]) if account else None
+    if not account or not contributor or not password_matches(password or "", stored):
+        raise IntakeError("bad_login", "Email o password non corrette.")
+    if contributor.get("blocked"):
+        raise IntakeError("blocked", "Questo account non puo' piu' contribuire.")
+    with locked():
+        sessions = load_app_sessions()
+        token = _new_session(sessions, contributor["id"])
+        _save(INCOMING / APP_SESSIONS, sessions)
+    return {"token": token, "contributor": contributor}
+
+
+def contributor_from_app_token(token: str) -> dict[str, Any] | None:
+    if not token:
+        return None
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    stamp = now()
+    match = None
+    for row in load_app_sessions():
+        stored = row.get("tokenHash") or ""
+        if len(stored) == len(digest) and hmac.compare_digest(stored, digest) and row.get("expiresAt", "") >= stamp:
+            match = row
+            break
+    if not match:
+        return None
+    person = load_contributors().get(match["contributorId"])
+    if not person or person.get("blocked"):
+        return None
+    return person
+
+
+def submissions_of(contributor_id: str) -> list[dict[str, Any]]:
+    return [s for s in load_submissions() if s.get("contributorId") == contributor_id]
+
+
+def public_submission(entry: dict[str, Any]) -> dict[str, Any]:
+    """Quanto l'app puo' mostrare: niente percorso del file, niente impronta."""
+    view = {
+        "id": entry.get("id"),
+        "status": entry.get("status"),
+        "originalName": entry.get("originalName") or "",
+        "createdAt": entry.get("createdAt"),
+        "lat": entry.get("lat"),
+        "lng": entry.get("lng"),
+        "tags": list(entry.get("tags") or []),
+        "notes": entry.get("notes") or "",
+        "recordId": entry.get("recordId"),
+        "positionSource": entry.get("positionSource"),
+        "reviewNote": entry.get("reviewNote") or "",
+        "channel": entry.get("channel") or "telegram",
+    }
+    return view
+
+
 def submit(
     user_id: str,
     source: Path,
@@ -522,17 +789,24 @@ def submit(
     lng: float | None = None,
     location_hint: str = "",
     require_position: bool = True,
+    channel: str = "telegram",
+    tags: list[str] | None = None,
 ) -> dict[str, Any]:
     """Mette in quarantena una foto. Solleva `IntakeError` se non e' accettabile.
 
     Con `require_position=False` una foto senza GPS entra lo stesso, e la
     provenienza si chiede subito dopo con `set_position` (flusso guidato del bot).
+    `channel` resta `telegram` per il bot. L'app passa `app` e, se vuole, dei tag
+    presi dal vocabolario.
     """
     contributor = get_contributor(user_id)
     if not contributor:
         raise IntakeError("not_registered", "Prima di caricare serve la registrazione.")
     if contributor.get("blocked"):
         raise IntakeError("blocked", "Questo account non puo' piu' contribuire.")
+    if channel not in CHANNELS:
+        raise IntakeError("bad_channel", "Canale sconosciuto.")
+    chosen_tags = normalize_tags(tags)
 
     size = source.stat().st_size
     if not 0 < size <= MAX_BYTES:
@@ -583,7 +857,7 @@ def submit(
         entry = {
             "id": submission_id,
             "contributorId": contributor["id"],
-            "channel": "telegram",
+            "channel": channel,
             "file": f"files/{target.name}",
             "originalName": (original_name or source.name)[:200],
             "bytes": size,
@@ -596,6 +870,7 @@ def submit(
             "capturedAt": exif.get("capturedAt"),
             "camera": exif.get("camera"),
             "notes": notes.strip()[:2000],
+            "tags": chosen_tags,
             "status": "pending",
             "createdAt": now(),
             "reviewedAt": None,
@@ -978,6 +1253,10 @@ def apply(dry_run: bool = False) -> list[dict[str, Any]]:
             hints = [entry.get("notes", ""), entry.get("locationHint", "")]
             if not record.get("notes") and any(hints):
                 record["notes"] = " — ".join(h for h in hints if h)
+            # I tag scelti sull'app sono un suggerimento, non una pubblicazione:
+            # il record nasce comunque pending e si cataloga dal pannello.
+            if not record.get("tags") and entry.get("tags"):
+                record["tags"] = list(entry["tags"])
             RECORDS.write_text(json.dumps(records, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
             submissions = load_submissions()
@@ -1044,6 +1323,13 @@ def notify(dry_run: bool = False) -> list[str]:
             person = contributors.get(entry["contributorId"])
             if not person:
                 continue
+            if not person.get("telegramUserId"):
+                # L'app mostra lo stato da sola. Segnare la voce evita che /avvisa
+                # la riproponga per sempre come messaggio non inviato.
+                if not dry_run:
+                    entry["notifiedStatus"] = status
+                sent.append(f"{entry['id']} → app (nessun Telegram): {status}")
+                continue
             words = MESSAGES.get(person.get("language") or "it", MESSAGES["it"])
             text = words[status].format(name=entry["originalName"], record=entry.get("recordId"),
                                         url=record_url(entry.get("recordId") or ""))
@@ -1100,6 +1386,13 @@ def notify_published(dry_run: bool = False) -> list[str]:
             person = contributors.get(key)
             if not person:
                 continue
+            who = f"{person.get('firstName', '')} {person.get('lastName', '')}".strip()
+            if not person.get("telegramUserId"):
+                if not dry_run:
+                    for entry in entries:
+                        entry["notifiedStatus"] = "published"
+                sent.append(f"{who} (app, {len(entries)} foto, nessun Telegram)")
+                continue
             words = MESSAGES.get(person.get("language") or "it", MESSAGES["it"])
             if len(entries) == 1:
                 text = words["published"].format(name=entries[0]["originalName"], url=record_url(entries[0]["recordId"]))
@@ -1112,7 +1405,6 @@ def notify_published(dry_run: bool = False) -> list[str]:
                     continue
                 for entry in entries:
                     entry["notifiedStatus"] = "published"
-            who = f"{person.get('firstName', '')} {person.get('lastName', '')}".strip()
             sent.append(f"{who} ({len(entries)} foto)")
         if not dry_run:
             _save(INCOMING / "submissions.json", submissions)
@@ -1154,6 +1446,11 @@ def ask_contributor(ref: str, question: str) -> dict[str, Any]:
     person = load_contributors().get(entry["contributorId"])
     if not person:
         raise IntakeError("no_contributor", "Il contributore ha cancellato i suoi dati.")
+    if not person.get("telegramUserId"):
+        raise IntakeError(
+            "no_telegram",
+            "Questo contributore usa l'app e non ha una chat Telegram. Lo stato lo vede nell'app.",
+        )
     language = person.get("language") or "it"
     wants_position = question.strip().lower() in ("posizione", "position", "gps", "luogo", "dove")
     if wants_position:
@@ -1255,7 +1552,8 @@ def _who(entry: dict[str, Any], contributors: dict[str, Any]) -> str:
 def _summary(entry: dict[str, Any], contributors: dict[str, Any]) -> str:
     who = _who(entry, contributors)
     where = f"{entry['lat']:.5f},{entry['lng']:.5f}" if entry.get("lat") is not None else (entry.get("locationHint") or "senza posizione")
-    return f"{entry['id']}  {entry['status']:<9} {entry['createdAt'][:10]}  {who:<24} {where}  {entry['originalName']}"
+    origin = "" if entry.get("channel", "telegram") == "telegram" else "  [app]"
+    return f"{entry['id']}  {entry['status']:<9} {entry['createdAt'][:10]}  {who:<24} {where}  {entry['originalName']}{origin}"
 
 
 def main() -> int:

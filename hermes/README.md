@@ -73,4 +73,8 @@ Il push usa una **deploy key** valida solo per questo repository (`~/.ssh/masonr
 
 - `/aiutom` mette in cima cosa aspetta una tua mossa, con nomi e motivi (lo stesso testo del riepilogo delle 8).
 - `/resoconto [giorni]` (predefinito 7) riassume foto ricevute e decise, nuovi contributori, richieste e cose da fare, e allega un PNG (numeri, mappa delle foto, foto ricevute per giorno) e una pagina HTML con l'elenco completo. Lo stesso resoconto arriva ogni lunedi' alle 8 (cron `masonry-report`). I file restano in `incoming/reports/`, fuori dal repository: contengono i nomi dei contributori. Script: `tools/weekly_report.py`; contorno delle terre in `tools/data/land-110m.json` (Natural Earth, dominio pubblico).
-- `/avvisa` manda sia i cambi di stato (accettata, rifiutata, in archivio) sia il link alle foto gia' online, un messaggio per persona. Il link parte solo per le foto presenti su GitHub (`origin/main`), anche se il push e' stato fatto dal terminale; `/pubblicaok` lo manda da se'.
+- `/avvisa` manda sia i cambi di stato (accettata, rifiutata, in archivio) sia il link alle foto gia' online, un messaggio per persona. Il link parte solo per le foto presenti su GitHub (`origin/main`), anche se il push e' stato fatto dal terminale; `/pubblicaok` lo manda da se'. Chi ha caricato dall'app iPhone non ha una chat: `/avvisa` segna la notifica come gia' gestita e lo stato lo vede nell'app.
+
+## App iPhone
+
+Un secondo ingresso, accanto al bot. L'API (`python3 tools/intake_api.py`, solo in locale) scrive nella stessa quarantena con canale `app`. Moderazione, ingest e sito non cambiano. Avvio, HTTPS verso i telefoni e TestFlight: [docs/iphone-app.md](../docs/iphone-app.md).

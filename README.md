@@ -80,6 +80,12 @@ https://gcastellazzi.github.io/theMasonryArchive/
 
 Enable GitHub Pages with "GitHub Actions" as the source, then push the repository. The included workflow builds and publishes the `dist` folder.
 
+## App iPhone
+
+Gli studenti possono mandare una foto anche senza Telegram. L'app è un secondo ingresso nella stessa coda del bot: registrazione con il codice d'invito, scatto, coordinate, tag del vocabolario e un commento. La moderazione non cambia.
+
+L'API gira sulla macchina di Hermes (`python3 tools/intake_api.py`). Come esporla in HTTPS e come distribuire l'app con TestFlight è in [docs/iphone-app.md](docs/iphone-app.md). Il progetto Xcode sta nel repository `TMAapp`.
+
 ## Importare le foto
 
 La pipeline di ingest trasforma una cartella esportata da Foto di Apple nei dati
