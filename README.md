@@ -6,18 +6,118 @@
 
 The Masonry Archive is an open, moderated web archive for geolocated masonry images. It is designed for public consultation, student teaching, and research-oriented documentation of masonry textures, structural details, construction periods, and optional aLoTiA JSON records.
 
-## Current scope
+## Com'è fatto
 
-- Public map based on OpenStreetMap tiles.
-- Zoom-dependent grouping of image records.
-- Public consultation without login.
-- Registration-aware upload form for students, PhD candidates, researchers, and professionals.
-- Moderation model where uploads become public only after administrator approval.
-- Admin review queue mockup.
-- Initial data model for future backend integration.
-- GitHub Pages compatible static build.
+| Pezzo | Dove | Gira |
+|---|---|---|
+| Sito pubblico (mappa, schede, citazione) | `src/`, Vite + React | GitHub Pages, build automatica a ogni push su `main` |
+| Pannello **Admin** (catalogazione, proposte, eliminazione) | `src/AdminPanel.tsx`, `tools/vite-admin-save.ts` | solo in locale, con `npm run dev` |
+| Dati dell'archivio | `src/data/records.json`, `suggestions.json`, `excluded.json` | nel repository: online dopo il push |
+| Immagini | `public/images/` (`_160` e `_480` versionate, `_1600` no) | nel repository |
+| Pipeline foto (ingest, coda, statistiche, proposte) | `tools/*.py` | sul portatile, a mano o dai bot |
+| Bot Telegram (contributori e amministratore) | `hermes/` | gateway Hermes sul portatile |
+| Quarantena dei contributi | `incoming/` | sul portatile, **fuori da git**: dati personali |
+| API per l'app iPhone (bozza) | `tools/intake_api.py`, [docs/iphone-app.md](docs/iphone-app.md) | sul portatile, solo localhost |
 
-## Recommended production architecture
+## Requisiti
+
+- **Node.js ≥ 22.13** e npm. Sul portatile dei bot basta quello che Hermes porta con sé in `~/.hermes/tools/node-*`: `tools/dev.sh` lo trova da solo.
+- **Python ≥ 3.10**, solo libreria standard.
+- **ImageMagick 7** (comando `magick`) per ingest e resoconti: `brew install imagemagick` su macOS; su Ubuntu l'AppImage ufficiale copiata in `~/.local/bin/magick`.
+- Facoltativo, per gli HEIC "ritratto" di iOS 18 che la libheif di Ubuntu 24.04 non apre:
+
+  ```bash
+  python3 -m venv ~/.local/share/masonry-heif
+  ~/.local/share/masonry-heif/bin/pip install pillow-heif pillow
+  ```
+
+- Facoltativo, per i bot: [Hermes Agent](https://github.com/NousResearch/hermes-agent) e Ollama (in locale o su una workstation via tunnel). Vedi [hermes/README.md](hermes/README.md).
+
+## Avvio rapido
+
+### 1. Sito e pannello Admin in locale
+
+```bash
+git clone https://github.com/gcastellazzi/theMasonryArchive.git
+cd theMasonryArchive
+bash tools/dev.sh
+```
+
+`tools/dev.sh` installa le dipendenze la prima volta (`npm ci`) e avvia `npm run dev`. Con un Node.js di sistema si può fare anche a mano:
+
+```bash
+npm ci
+npm run dev
+```
+
+Il sito risponde su **http://localhost:5180/theMasonryArchive/**. La porta è fissa (`strictPort`): se è occupata l'avvio fallisce invece di spostarsi su un'altra. La scheda **Admin** compare solo qui, mai nel sito pubblicato.
+
+### 2. Controllare il build di produzione
+
+```bash
+npm run build      # controllo dei tipi + build in dist/
+npm run preview    # serve dist/ in locale
+npm run lint       # oxlint
+```
+
+### 3. Pubblicare
+
+Il sito si aggiorna da solo a ogni push su `main`: il workflow `.github/workflows/deploy.yml` fa `npm ci`, `npm run build` e pubblica `dist/` su GitHub Pages (in *Settings → Pages* la sorgente deve essere "GitHub Actions"). Dopo aver catalogato:
+
+```bash
+git add src/data public/images
+git commit -m "Archive data"
+git push
+```
+
+Dal telefono lo stesso passo si fa con `/pubblica` e `/pubblicaok` del bot admin.
+
+### 4. Bot Telegram
+
+Sul portatile che ospita Hermes, la prima volta:
+
+```bash
+bash hermes/install.sh
+```
+
+poi i token dei bot e il codice d'invito, come spiegato in [hermes/README.md](hermes/README.md). Dopo ogni `git pull` che tocca `hermes/`, e in particolare dopo aver aggiunto o cambiato comandi:
+
+```bash
+systemctl --user restart hermes-gateway
+```
+
+Per controllare che giri:
+
+```bash
+systemctl --user status hermes-gateway masonry-ollama-tunnel
+```
+
+Sul bot admin, `/aiutom` elenca i comandi per gruppo e mette in cima cosa aspetta una tua mossa.
+
+### 5. API per l'app iPhone (bozza)
+
+```bash
+python3 tools/intake_api.py
+```
+
+Ascolta su `http://127.0.0.1:8787`. HTTPS verso i telefoni e distribuzione dell'app: [docs/iphone-app.md](docs/iphone-app.md).
+
+### Script dalla riga di comando
+
+Si lanciano dalla radice del repository. Con un Node.js di sistema i primi quattro hanno anche la forma breve `npm run ingest|intake|stats|propose -- …`; sul portatile dei bot `npm` non è nel PATH, quindi conviene `python3`.
+
+| Comando | Cosa fa |
+|---|---|
+| `python3 tools/ingest_photos.py --source CARTELLA --author "…"` | importa una cartella di foto (vedi sotto) |
+| `python3 tools/intake_queue.py list` | coda dei contributi esterni (`--help` per tutti i sottocomandi) |
+| `python3 tools/archive_stats.py` | avanzamento della catalogazione |
+| `python3 tools/propose_tags.py --limit 10` | proposte di catalogazione da Ollama |
+| `python3 tools/review_proposals.py doc` | pagina HTML delle proposte da approvare |
+| `python3 tools/weekly_report.py --days 7` | resoconto settimanale (PNG + HTML in `incoming/reports/`) |
+| `python3 tools/fill_places.py` | compila località e paese dalle coordinate |
+| `python3 tools/prune_images.py --dry-run` | immagini rimaste senza record |
+
+## Recommended production architecture (future)
 
 GitHub Pages can host the frontend, but it cannot safely handle image uploads, passwordless login, email delivery, CAPTCHA verification, or protected administrator actions on its own.
 
@@ -32,6 +132,7 @@ Recommended setup:
 - Moderation: administrator dashboard updates record status from `pending` to `approved`.
 
 ## Content and licensing
+
 
 The application source code can be released under the MIT License.
 
@@ -51,49 +152,10 @@ Initial proposal:
 - Public derivatives: 1600 px long edge for detail view, 480 px thumbnail for maps and lists.
 - Store original only if needed for research and if contributor consent is explicit.
 
-## Development
-
-```bash
-npm install
-npm run dev
-```
-
-Local app URL:
-
-```text
-http://localhost:5180/theMasonryArchive/
-```
-
-Production build:
-
-```bash
-npm run build
-```
-
-## GitHub Pages
-
-The Vite base path is configured for:
-
-```text
-https://gcastellazzi.github.io/theMasonryArchive/
-```
-
-Enable GitHub Pages with "GitHub Actions" as the source, then push the repository. The included workflow builds and publishes the `dist` folder.
-
-## App iPhone
-
-Gli studenti possono mandare una foto anche senza Telegram. L'app è un secondo ingresso nella stessa coda del bot: registrazione con il codice d'invito, scatto, coordinate, tag del vocabolario e un commento. La moderazione non cambia.
-
-L'API gira sulla macchina di Hermes (`python3 tools/intake_api.py`). Come esporla in HTTPS e come distribuire l'app con TestFlight è in [docs/iphone-app.md](docs/iphone-app.md). Il progetto Xcode sta nel repository `TMAapp`.
-
 ## Importare le foto
 
 La pipeline di ingest trasforma una cartella esportata da Foto di Apple nei dati
-dell'archivio. Richiede ImageMagick, che legge l'HEIC dell'iPhone:
-
-```bash
-brew install imagemagick
-```
+dell'archivio. Richiede ImageMagick (vedi *Requisiti*), che legge l'HEIC dell'iPhone.
 
 Da Foto: seleziona l'album, `File > Esporta > Esporta originali non modificati`,
 spuntando **Includi informazioni sulla posizione**. Poi:
