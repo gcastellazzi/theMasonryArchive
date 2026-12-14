@@ -342,6 +342,70 @@ def invite_code() -> str:
     return str(_load(INCOMING / "settings.json", {}).get("inviteCode") or "")
 
 
+def daily_limit(contributor_id: str) -> int | None:
+    """Foto al giorno per questo contributore; None = nessun limite.
+
+    In settings.json: "dailyLimit" vale per tutti (predefinito DAILY_LIMIT),
+    "dailyLimits" ha le eccezioni per persona; 0 vuol dire senza limite.
+    Si cambiano dal bot admin con /limite.
+    """
+    settings = _load(INCOMING / "settings.json", {})
+    value = settings.get("dailyLimits", {}).get(contributor_id, settings.get("dailyLimit", DAILY_LIMIT))
+    return int(value) or None
+
+
+def find_contributor(ref: str) -> dict[str, Any]:
+    """Un contributore dall'id, dall'id Telegram, dallo username o da una parte del nome."""
+    ref = ref.strip().lstrip("@").lower()
+    people = list(load_contributors().values())
+    exact = [p for p in people if ref in (p["id"].lower(), str(p.get("telegramUserId", "")),
+                                          str(p.get("telegramUsername") or "").lower())]
+    if len(exact) == 1:
+        return exact[0]
+    matches = [p for p in people if ref and ref in f"{p.get('firstName', '')} {p.get('lastName', '')}".lower()]
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        raise IntakeError("not_found", f"Nessun contributore corrisponde a «{ref}».")
+    names = ", ".join(f"{p.get('firstName', '')} {p.get('lastName', '')}".strip() for p in matches)
+    raise IntakeError("ambiguous", f"«{ref}» corrisponde a piu' persone: {names}. Scrivi anche il cognome.")
+
+
+def set_daily_limit(value: str, who: str = "") -> dict[str, Any]:
+    """value: un numero, 'off' (senza limite) o, per una persona, 'normale' (torna al limite di tutti)."""
+    value = value.strip().lower()
+    reset = value in ("normale", "default", "reset")
+    if not reset and value not in ("off", "0") and not value.isdigit():
+        raise IntakeError("bad_limit", "Il limite e' un numero di foto al giorno, oppure off per toglierlo.")
+    number = 0 if value in ("off", "0") else (int(value) if value.isdigit() else None)
+    person = find_contributor(who) if who else None
+    with locked():
+        settings = _load(INCOMING / "settings.json", {})
+        exceptions = settings.setdefault("dailyLimits", {})
+        if person and reset:
+            exceptions.pop(person["id"], None)
+        elif person:
+            exceptions[person["id"]] = number
+        elif reset:
+            settings.pop("dailyLimit", None)
+        else:
+            settings["dailyLimit"] = number
+        _save(INCOMING / "settings.json", settings)
+    return limits()
+
+
+def limits() -> dict[str, Any]:
+    settings = _load(INCOMING / "settings.json", {})
+    people = load_contributors()
+
+    def name(key: str) -> str:
+        person = people.get(key, {})
+        return f"{person.get('firstName', '')} {person.get('lastName', '')}".strip() or key
+
+    return {"default": int(settings.get("dailyLimit", DAILY_LIMIT)) or None,
+            "exceptions": {name(k): (int(v) or None) for k, v in settings.get("dailyLimits", {}).items()}}
+
+
 def set_invite_code(code: str) -> str:
     code = "".join(code.split()).upper()
     if code and len(code) < 6:
@@ -565,8 +629,9 @@ def submit(
             s for s in submissions
             if s["contributorId"] == contributor["id"] and s["createdAt"][:10] == now()[:10]
         ]
-        if len(mine_today) >= DAILY_LIMIT:
-            raise IntakeError("daily_limit", f"Raggiunto il limite di {DAILY_LIMIT} foto al giorno. Riprova domani.")
+        cap = daily_limit(contributor["id"])
+        if cap is not None and len(mine_today) >= cap:
+            raise IntakeError("daily_limit", f"Raggiunto il limite di {cap} foto al giorno. Riprova domani.")
         if any(s["sha1"] == digest for s in submissions):
             raise IntakeError("duplicate", "Questa foto e' gia' stata inviata.")
         known = {r.get("sourceHash") for r in _load(RECORDS, [])} | set(_load(EXCLUDED, []))
@@ -1290,6 +1355,9 @@ def main() -> int:
     deny.add_argument("--note", default="")
     invite = sub.add_parser("invite", help="mostra o cambia il codice d'invito")
     invite.add_argument("code", nargs="?", help="nuovo codice; 'off' per aprire il bot a tutti")
+    limit = sub.add_parser("limit", help="mostra o cambia il limite di foto al giorno")
+    limit.add_argument("value", nargs="?", help="numero, off (senza limite), normale (toglie l'eccezione)")
+    limit.add_argument("--who", default="", help="solo per questa persona (nome, username o id)")
     args = parser.parse_args()
 
     contributors = load_contributors()
@@ -1320,10 +1388,17 @@ def main() -> int:
             lines.append(f"✅ {summary['accepted']} accettate da far entrare nell'archivio: /applica")
         if summary["toNotify"]:
             # Con nome e motivo: un numero da solo non dice chi aspetta cosa.
-            lines.append(f"✉️ {summary['toNotify']} contributori da avvisare: /avvisa")
-            words = {"accepted": "foto accettata", "rejected": "foto non accettata", "ingested": "foto entrata in archivio"}
+            lines.append(f"✉️ {summary['toNotify']} avvisi da mandare ai contributori: /avvisa")
+            words = {"accepted": ("foto accettata", "foto accettate"),
+                     "rejected": ("foto non accettata", "foto non accettate"),
+                     "ingested": ("foto entrata in archivio", "foto entrate in archivio")}
+            # Una riga per persona e motivo: con 17 foto della stessa persona l'elenco foto per foto non si legge.
+            groups: dict[tuple[str, str], list[str]] = {}
             for entry in pending_notifications():
-                lines.append(f"   • {_who(entry, contributors)}: {words[entry['status']]} («{entry['originalName']}»)")
+                groups.setdefault((_who(entry, contributors), entry["status"]), []).append(entry["originalName"])
+            for (who, status), names in groups.items():
+                what = f"{words[status][0]} («{names[0]}»)" if len(names) == 1 else f"{len(names)} {words[status][1]}"
+                lines.append(f"   • {who}: {what}")
         if summary["toLink"]:
             lines.append(f"🔗 {summary['toLink']} foto online di cui l'autore non ha ancora il link: /avvisa")
         if summary["deletionRequests"]:
@@ -1348,6 +1423,11 @@ def main() -> int:
     elif args.command in ("approve-request", "reject-request"):
         try:
             output = decide_request(args.id, args.command == "approve-request", args.note)
+        except IntakeError as error:
+            sys.exit(error.message)
+    elif args.command == "limit":
+        try:
+            output = set_daily_limit(args.value, args.who) if args.value else limits()
         except IntakeError as error:
             sys.exit(error.message)
     elif args.command == "invite":

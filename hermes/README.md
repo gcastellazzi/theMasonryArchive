@@ -74,3 +74,18 @@ Il push usa una **deploy key** valida solo per questo repository (`~/.ssh/masonr
 - `/aiutom` mette in cima cosa aspetta una tua mossa, con nomi e motivi (lo stesso testo del riepilogo delle 8).
 - `/resoconto [giorni]` (predefinito 7) riassume foto ricevute e decise, nuovi contributori, richieste e cose da fare, e allega un PNG (numeri, mappa delle foto, foto ricevute per giorno) e una pagina HTML con l'elenco completo. Lo stesso resoconto arriva ogni lunedi' alle 8 (cron `masonry-report`). I file restano in `incoming/reports/`, fuori dal repository: contengono i nomi dei contributori. Script: `tools/weekly_report.py`; contorno delle terre in `tools/data/land-110m.json` (Natural Earth, dominio pubblico).
 - `/avvisa` manda sia i cambi di stato (accettata, rifiutata, in archivio) sia il link alle foto gia' online, un messaggio per persona. Il link parte solo per le foto presenti su GitHub (`origin/main`), anche se il push e' stato fatto dal terminale; `/pubblicaok` lo manda da se'.
+
+## Revisione delle proposte dal telefono
+
+`/revisione` manda una pagina HTML con una scheda numerata per ogni foto da catalogare che ha proposte aperte: miniatura, valori attuali e proposti, motivazione, campi che mancherebbero per approvarla. Arriva anche da sola alla fine di `/proponi`. Poi si risponde al bot con i numeri della pagina:
+
+- `/approva 1 3 5-8` (o `/approva tutte`): accetta le proposte e approva la foto, se la scheda e' completa (titolo, elemento, tecnica, tag, posizione);
+- `/accetta_proposte 2`: accetta le proposte ma lascia la foto da approvare;
+- `/scarta 4`: scarta le proposte;
+- `/correggi 2 titolo Nuovo titolo`: cambia un campo (titolo, elemento, tecnica, materiale, epoca, note, tag separati da virgole); la proposta per quel campo si chiude.
+
+I numeri restano quelli della pagina finche' non se ne chiede una nuova (`incoming/reports/proposte-numeri.json`). Le foto approvate vanno online con `/pubblica` → `/pubblicaok`. Il pannello aperto nel browser non sovrascrive queste modifiche: va ricaricato. Script: `tools/review_proposals.py`.
+
+`/accetta_tutto [nota]` accetta tutte le foto in coda; poi `/applica` e `/avvisa`.
+
+`/limite` mostra e cambia le foto al giorno per contributore (30 se non cambiato): `/limite 50` per tutti, `/limite Cognome off` senza limite per una persona, `/limite Cognome normale` per togliere l'eccezione. Sta in `incoming/settings.json`.

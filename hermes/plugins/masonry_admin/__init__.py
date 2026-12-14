@@ -429,7 +429,10 @@ def proponi(raw: str) -> str:
     # Output in un file e invio solo se non vuoto: hermes send con stdin vuoto non ha senso.
     script = (
         f'out=$(mktemp); OLLAMA_HOST="{host}" python3 tools/propose_tags.py --limit {limit} > "$out" 2>&1; '
-        f'[ -s "$out" ] && hermes -p masonry-admin send -q --to telegram --file "$out"; rm -f "$out"'
+        f'[ -s "$out" ] && hermes -p masonry-admin send -q --to telegram --file "$out" '
+        # Subito dopo, la pagina da rivedere sul telefono (/approva, /scarta… con i suoi numeri).
+        f'&& hermes -p masonry-admin send -q --to telegram "$(python3 tools/review_proposals.py --telegram doc)"; '
+        f'rm -f "$out"'
     )
     subprocess.Popen(["bash", "-c", script], cwd=REPO, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
@@ -468,7 +471,7 @@ def proposte(raw: str) -> str:
         title = next((i["value"] for i in items if i.get("field") == "title"), record.get("title") or "")
         lines.append(f"/p{n}  {record.get('location') or record['id']} — {title[:50]} ({len(items)})")
     if len(rows) > SLOTS:
-        lines.append(f"… e altre {len(rows) - SLOTS}: esaminale nel pannello (filtro With suggestions).")
+        lines.append(f"… e altre {len(rows) - SLOTS}: per vederle tutte e approvarle: /revisione")
     return "\n".join(lines)
 
 
@@ -495,7 +498,7 @@ def _proposal_slot(n: int):
             lines.append(f"\nAutore: {author}. Per scrivere all'autore:\n/chiedi p{n} posizione   oppure   /chiedi p{n} seguito dalla domanda")
         else:
             lines.append("\nFoto non arrivata dal bot: l'autore non si puo' contattare da qui.")
-        lines.append("Accetta o scarta le proposte nel pannello (filtro With suggestions).")
+        lines.append("Per accettarle, scartarle o approvare: /revisione (pagina con i numeri da usare).")
         thumb = REPO / "public" / record.get("thumbnail", "")
         if thumb.is_file():
             preview = _queue_preview(thumb)
@@ -586,28 +589,125 @@ def resoconto(raw: str) -> str:
     return _run("tools/weekly_report.py", "--days", days, "--telegram")
 
 
-COMMANDS = [
-    ("resoconto", resoconto, "Resoconto degli ultimi giorni con mappa e grafico: /resoconto [giorni]"),
-    ("archivio", stato, "Archivio e contributi in sintesi"),
-    ("coda", coda, "Foto dei contributori da moderare"),
-    ("foto", foto, "Dettagli e anteprima di una foto: /foto <id>"),
-    ("accetta", accetta, "Accetta una foto: /accetta <id> [nota]"),
-    ("rifiuta", rifiuta, "Rifiuta una foto: /rifiuta <id> <motivo>"),
-    ("applica", applica, "Fa entrare nell'archivio le foto accettate"),
-    ("avvisa", avvisa, "Avvisa i contributori dell'esito e manda i link alle foto pubblicate"),
-    ("richieste", richieste, "Richieste d'invito in attesa"),
-    ("ammetti", ammetti, "Accetta una richiesta d'invito: /ammetti <id>"),
-    ("respingi", respingi, "Respinge una richiesta d'invito: /respingi <id> [motivo]"),
-    ("invito", invito, "Mostra o cambia il codice d'invito: /invito [CODICE|off]"),
-    ("contributori", contributori, "Chi ha contribuito e con quante foto"),
-    ("proposte", proposte, "Foto con proposte di catalogazione da esaminare (/p1, /p2…)"),
-    ("chiedi", chiedi, "Chiede qualcosa all'autore di una foto: /chiedi <id> <domanda|posizione>"),
-    ("modifiche", modifiche, "Richieste di modifica degli autori"),
-    ("risolta", risolta, "Chiude una richiesta di modifica: /risolta <id> [messaggio]"),
-    ("proponi", proponi, "Proposte di catalogazione subito, per le foto che non le hanno: /proponi [n]"),
-    ("pubblica", pubblica, "Mostra cosa verrebbe pubblicato su GitHub (non pubblica)"),
-    ("pubblicaok", pubblicaok, "Pubblica su GitHub i dati dell'archivio (commit + push)"),
+def accetta_tutto(raw: str) -> str:
+    """Accetta in un colpo tutte le foto in coda (la nota, se c'e', vale per tutte)."""
+    note = raw.strip()
+    rows = _pending()
+    if not rows:
+        return "📥 Nessuna foto da moderare."
+    done, failed = [], []
+    for row in rows:
+        out = _queue("accept", row["id"], *(["--note", note] if note else []))
+        (done if '"status": "accepted"' in out else failed).append(f"{row['originalName']} ({row['id'][:6]})")
+    lines = [f"✅ Accettate {len(done)} foto:"] + [f"• {name}" for name in done]
+    if failed:
+        lines += ["", f"⚠️ Non accettate ({len(failed)}):"] + [f"• {name}" for name in failed]
+    lines += ["", "/applica per farle entrare nell'archivio, poi /avvisa per informare i contributori."]
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
+# Revisione delle proposte dal telefono: pagina HTML numerata (/revisione) e
+# comandi che usano quei numeri. Il lavoro e' in tools/review_proposals.py.
+
+
+def _review(*args: str) -> str:
+    return _run("tools/review_proposals.py", "--telegram", *args)
+
+
+def revisione(raw: str) -> str:
+    del raw
+    return _review("doc")
+
+
+def _review_action(action: str, usage: str):
+    def run(raw: str) -> str:
+        refs = raw.split()
+        return _review(action, *refs) if refs else usage
+    return run
+
+
+approva = _review_action("approve", "Uso: /approva 1 3 5-8 oppure /approva tutte (numeri della pagina di /revisione)")
+accetta_proposte = _review_action("accept", "Uso: /accetta_proposte 1 3 5-8 (numeri della pagina di /revisione)")
+scarta = _review_action("reject", "Uso: /scarta 1 3 5-8 (numeri della pagina di /revisione)")
+
+
+def correggi(raw: str) -> str:
+    parts = raw.split(maxsplit=2)
+    if len(parts) < 3:
+        return ("Uso: /correggi <n> <campo> <valore>\n"
+                "Campi: titolo, elemento, tecnica, materiale, epoca, note, tag (separati da virgole)")
+    return _review("set", *parts)
+
+
+def limite(raw: str) -> str:
+    """Foto al giorno per contributore: per tutti, o un'eccezione per una persona."""
+    parts = raw.split()
+    if len(parts) == 1:
+        args = ["limit", parts[0]]
+    elif len(parts) > 1:
+        args = ["limit", parts[-1], "--who", " ".join(parts[:-1])]
+    else:
+        args = ["limit"]
+    result = subprocess.run(["python3", "tools/intake_queue.py", *args], cwd=REPO,
+                            capture_output=True, text=True, timeout=60)
+    if result.returncode:
+        return "⚠️ " + (result.stderr.strip() or result.stdout.strip())
+    data = json.loads(result.stdout)
+
+    def show(value) -> str:
+        return "senza limite" if value is None else f"{value} al giorno"
+
+    lines = [f"📸 Limite di foto: {show(data['default'])} per tutti"]
+    lines += [f"• {who}: {show(value)}" for who, value in data["exceptions"].items()]
+    lines += ["", "/limite 50 — per tutti",
+              "/limite Castellazzi off — senza limite per una persona",
+              "/limite Castellazzi normale — torna al limite di tutti"]
+    return "\n".join(lines)
+
+
+# Comandi per gruppi, nell'ordine in cui si usano. /aiutom li elenca cosi', e
+# in questo ordine finiscono anche nel menu di Telegram.
+GROUPS = [
+    ("📊 Panoramica", [
+        ("resoconto", resoconto, "Resoconto degli ultimi giorni con mappa e grafico: /resoconto [giorni]"),
+        ("archivio", stato, "Archivio e contributi in sintesi"),
+    ]),
+    ("📥 Foto dei contributori", [
+        ("coda", coda, "Foto da moderare (/f1… per vederle, /accetta1… per accettarle)"),
+        ("foto", foto, "Dettagli e anteprima di una foto: /foto <id>"),
+        ("accetta", accetta, "Accetta una foto: /accetta <id> [nota]"),
+        ("accetta_tutto", accetta_tutto, "Accetta tutte le foto in coda: /accetta_tutto [nota]"),
+        ("rifiuta", rifiuta, "Rifiuta una foto: /rifiuta <id> <motivo>"),
+        ("applica", applica, "Fa entrare nell'archivio le foto accettate"),
+        ("avvisa", avvisa, "Avvisa i contributori dell'esito e manda i link alle foto pubblicate"),
+    ]),
+    ("🔎 Catalogazione", [
+        ("proponi", proponi, "Fa proporre al modello titolo, tecnica, tag… alle foto che non li hanno: /proponi [n]"),
+        ("revisione", revisione, "Pagina con tutte le proposte numerate, da rivedere sul telefono"),
+        ("approva", approva, "Accetta le proposte e approva le foto: /approva 1 3 5-8 | tutte"),
+        ("accetta_proposte", accetta_proposte, "Accetta le proposte senza approvare: /accetta_proposte 1 3"),
+        ("scarta", scarta, "Scarta le proposte: /scarta 4"),
+        ("correggi", correggi, "Cambia un campo: /correggi 2 titolo Nuovo titolo"),
+        ("proposte", proposte, "Elenco breve delle proposte (/p1, /p2… una per volta)"),
+    ]),
+    ("💬 Autori e inviti", [
+        ("richieste", richieste, "Richieste d'invito in attesa (/ammetti1… per accettarle)"),
+        ("ammetti", ammetti, "Accetta una richiesta d'invito: /ammetti <id>"),
+        ("respingi", respingi, "Respinge una richiesta d'invito: /respingi <id> [motivo]"),
+        ("invito", invito, "Mostra o cambia il codice d'invito: /invito [CODICE|off]"),
+        ("limite", limite, "Foto al giorno per contributore: /limite [nome] [numero|off|normale]"),
+        ("contributori", contributori, "Chi ha contribuito e con quante foto"),
+        ("chiedi", chiedi, "Chiede qualcosa all'autore di una foto: /chiedi <id> <domanda|posizione>"),
+        ("modifiche", modifiche, "Richieste di modifica degli autori"),
+        ("risolta", risolta, "Chiude una richiesta di modifica: /risolta <id> [messaggio]"),
+    ]),
+    ("🌐 Pubblicazione", [
+        ("pubblica", pubblica, "Mostra cosa verrebbe pubblicato su GitHub (non pubblica)"),
+        ("pubblicaok", pubblicaok, "Pubblica su GitHub i dati dell'archivio (commit + push)"),
+    ]),
 ]
+COMMANDS = [command for _, commands in GROUPS for command in commands]
 
 
 def _slot(n: int):
@@ -647,14 +747,11 @@ def aiuto(raw: str) -> str:
     todo = subprocess.run(["python3", "tools/intake_queue.py", "digest"], cwd=REPO,
                           capture_output=True, text=True, timeout=60).stdout.strip().splitlines()[1:]
     lines += (["📌 Da fare ora:"] + todo if todo else ["✅ Niente in sospeso."]) + [""]
-    lines += [f"/{name} — {description}" for name, _, description in COMMANDS]
-    lines += [
-        f"/p1 … /p{SLOTS} — proposte per la foto n. 1…{SLOTS} di /proposte",
-        f"/f1 … /f{SLOTS} — apre la foto n. 1…{SLOTS} di /coda",
-        f"/accetta1 … /accetta{SLOTS} — accetta la foto n. 1…{SLOTS} di /coda",
-        f"/ammetti1 … /ammetti{SLOTS} — accetta la richiesta n. 1…{SLOTS} di /richieste",
-    ]
-    lines += ["", "Per tutto il resto scrivi normalmente: risponde il modello."]
+    for title, commands in GROUPS:
+        lines.append(title)
+        lines += [f"/{name} — {description}" for name, _, description in commands]
+        lines.append("")
+    lines += ["Per tutto il resto scrivi normalmente: risponde il modello."]
     return "\n".join(lines)
 
 
