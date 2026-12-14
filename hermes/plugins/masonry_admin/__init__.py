@@ -760,7 +760,10 @@ def register(ctx) -> None:
     # profilo principale e avrebbero la precedenza).
     ctx.register_command("aiutom", aiuto, description="Elenco dei comandi dell'archivio")
     for name, handler, description in COMMANDS:
-        ctx.register_command(name, handler, description=description)
+        # Hermes cerca i comandi con i trattini bassi trasformati in trattini
+        # (/accetta_tutto → accetta-tutto): si registrano cosi', e su Telegram
+        # si scrivono e compaiono nel menu col trattino basso.
+        ctx.register_command(name.replace("_", "-"), handler, description=description)
     for n in range(1, SLOTS + 1):
         ctx.register_command(f"f{n}", _slot(n), description=f"Foto n. {n} della coda")
         ctx.register_command(f"accetta{n}", _accept_slot(n), description=f"Accetta la foto n. {n} della coda")
