@@ -78,3 +78,19 @@ Il push usa una **deploy key** valida solo per questo repository (`~/.ssh/masonr
 ## App iPhone
 
 Un secondo ingresso, accanto al bot. L'API (`python3 tools/intake_api.py`, solo in locale) scrive nella stessa quarantena con canale `app`. Moderazione, ingest e sito non cambiano. Avvio, HTTPS verso i telefoni e TestFlight: [docs/iphone-app.md](../docs/iphone-app.md).
+
+## Revisione delle proposte dal telefono
+
+`/revisione` manda una pagina HTML con una scheda numerata per ogni foto da catalogare che ha proposte aperte: miniatura, valori attuali e proposti, motivazione, campi che mancherebbero per approvarla. Arriva anche da sola alla fine di `/proponi`. Poi si risponde al bot con i numeri della pagina:
+
+- `/approva 1 3 5-8` (o `/approva tutte`): accetta le proposte e approva la foto, se la scheda e' completa (titolo, elemento, tecnica, tag, posizione);
+- `/accetta_proposte 2`: accetta le proposte ma lascia la foto da approvare;
+- `/scarta 4`: scarta le proposte;
+- `/correggi 2 titolo Nuovo titolo`: cambia un campo (titolo, elemento, tecnica, materiale, epoca, note, tag separati da virgole); la proposta per quel campo si chiude.
+
+I numeri restano quelli della pagina finche' non se ne chiede una nuova (`incoming/reports/proposte-numeri.json`). Le foto approvate vanno online con `/pubblica` → `/pubblicaok`. Il pannello aperto nel browser non sovrascrive queste modifiche: va ricaricato. Script: `tools/review_proposals.py`.
+
+`/accetta_tutto [nota]` accetta tutte le foto in coda; poi `/applica` e `/avvisa`.
+
+`/limite` mostra e cambia le foto al giorno per contributore (30 se non cambiato): `/limite 50` per tutti, `/limite Cognome off` senza limite per una persona, `/limite Cognome normale` per togliere l'eccezione. Sta in `incoming/settings.json`.
+
