@@ -16,6 +16,7 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 REPO = Path(os.environ.get("MASONRY_REPO") or Path(__file__).resolve().parents[3])
@@ -300,7 +301,7 @@ def invito(raw: str) -> str:
 # push usa una deploy key, valida solo per questo repository e revocabile da
 # GitHub (Settings → Deploy keys); il remote https resta com'e' per l'uso normale.
 
-DATA_PATHS = ["src/data", "public/images"]
+DATA_PATHS = ["src/data", "public/images", "public/rapidmqi"]
 GITHUB_SSH = os.environ.get("MASONRY_GITHUB_SSH", "git@github.com:gcastellazzi/theMasonryArchive.git")
 DEPLOY_KEY = Path(os.environ.get("MASONRY_DEPLOY_KEY", Path.home() / ".ssh" / "masonry_github"))
 
@@ -337,6 +338,11 @@ def _publish_check() -> tuple[str, list[str]]:
     if behind not in ("", "0"):
         return (f"Su GitHub ci sono {behind} commit che qui mancano (es. pushati dal Mac). "
                 "Sincronizza prima con git pull, poi riprova."), []
+    # I pannelli MQI per rapidMQI si rigenerano dalle foto approvate prima di ogni confronto.
+    exported = subprocess.run([sys.executable, str(REPO / "tools" / "export_rapidmqi.py"), "--json"],
+                              cwd=REPO, capture_output=True, text=True, timeout=600)
+    if exported.returncode:
+        return "Esportazione per rapidMQI non riuscita:\n" + exported.stderr.strip()[-500:], []
     changed = [line for line in _git("status", "--porcelain", "--", *DATA_PATHS).stdout.splitlines() if line.strip()]
     if not changed:
         return "", []
@@ -347,6 +353,9 @@ def _publish_check() -> tuple[str, list[str]]:
         lines.append("Dati: " + ", ".join(Path(path).name for path in data))
     if images:
         lines.append(f"Immagini nuove o cambiate: {images}")
+    panels = sum(1 for line in changed if "public/rapidmqi/" in line)
+    if panels:
+        lines.append(f"Pannelli MQI per rapidMQI: {panels}")
     others = [line[3:] for line in _git("status", "--porcelain").stdout.splitlines()
               if line.strip() and not any(line[3:].startswith(path) for path in DATA_PATHS)]
     if others:

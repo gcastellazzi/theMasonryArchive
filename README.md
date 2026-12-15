@@ -113,6 +113,7 @@ Si lanciano dalla radice del repository. Con un Node.js di sistema i primi quatt
 | `python3 tools/archive_stats.py` | avanzamento della catalogazione |
 | `python3 tools/propose_tags.py --limit 10` | proposte di catalogazione da Ollama |
 | `python3 tools/review_proposals.py doc` | pagina HTML delle proposte da approvare |
+| `python3 tools/export_rapidmqi.py [--check]` | pannelli MQI approvati → `public/rapidmqi/*.json` per rapidMQI (lo fa gia' `/pubblica`) |
 | `python3 tools/weekly_report.py --days 7` | resoconto settimanale (PNG + HTML in `incoming/reports/`) |
 | `python3 tools/fill_places.py` | compila località e paese dalle coordinate |
 | `python3 tools/prune_images.py --dry-run` | immagini rimaste senza record |
