@@ -502,12 +502,20 @@ PHOTO = {
             "line": "📏 Ho trovato una retta. Quanto e' lunga? (es. «25 cm»)",
             "rect": "📏 Ho trovato un rettangolo. Quanto misurano base e altezza? (es. «25 x 6 cm»)",
             "confirm": "Ecco le misure riportate sulla foto: sono corrette? (si/no)",
+            "panel": "🧱 E' lo stesso pannello MQI di prima ({n} foto, l'ultima alle {time})? (si/no)",
+            "view": ("🧱 Che vista e' questa foto?\n1 fronte · 2 spessore · 3 isometrica · 4 elemento "
+                     "(un mattone o un concio singolo)"),
+            "askMany": ("📏 Vuoi aggiungere informazioni metriche alle {n} foto? Servono per l'MQI: disegni una "
+                        "retta o un rettangolo su un elemento di cui conosci la misura, una foto alla volta. (si/no)"),
+            "more": "📏 Vuoi aggiungere informazioni metriche anche {what}? (si/no)",
+            "moreOne": "all'altra foto inviata",
+            "moreMany": "alle altre {n} foto inviate",
             "unsure": "📏 Mi sembra un rettangolo, ma non ne sono sicuro: e' questo? (si/no)",
             "redraw": ("Non l'ho capito, allora. Rimanda la foto disegnando:\n"
                        "• una retta: un solo tratto dritto, da un estremo all'altro dell'elemento;\n"
                        "• oppure un rettangolo: quattro lati chiusi attorno all'elemento.\n"
                        "Nessun altro segno sulla foto. Oppure scrivi salta."),
-            "duplicate": "Questa foto me l'avevi gia' mandata. Vuoi aggiungere informazioni metriche a quella foto? (si/no)",
+            "duplicate": "Questa foto me l'avevi gia' mandata: aggiungiamo le informazioni per l'MQI (scrivi salta se non ti servono).",
             "perspective": ("⚠️ Base e altezza danno scale diverse del {pct}%: forse la foto non e' frontale, "
                             "o le misure sono scambiate. "),
             "saved": "✅ Misure salvate con la foto (scala: {scale}).",
@@ -566,12 +574,20 @@ PHOTO = {
             "line": "📏 I found a line. How long is it? (e.g. \"25 cm\")",
             "rect": "📏 I found a rectangle. What are its width and height? (e.g. \"25 x 6 cm\")",
             "confirm": "Here are the sizes on the photo: are they right? (yes/no)",
+            "panel": "🧱 Is it the same MQI panel as before ({n} photos, the last at {time})? (yes/no)",
+            "view": ("🧱 Which view is this photo?\n1 front · 2 thickness · 3 isometric · 4 unit "
+                     "(a single brick or stone)"),
+            "askMany": ("📏 Would you like to add metric information to the {n} photos? It's for the MQI: you draw "
+                        "a line or a rectangle on something whose size you know, one photo at a time. (yes/no)"),
+            "more": "📏 Would you like to add metric information to {what} too? (yes/no)",
+            "moreOne": "the other photo you sent",
+            "moreMany": "the other {n} photos you sent",
             "unsure": "📏 It looks like a rectangle to me, but I'm not sure: is this it? (yes/no)",
             "redraw": ("I didn't get it, then. Send the photo again, drawing:\n"
                        "• a line: a single straight stroke, from one end of the element to the other;\n"
                        "• or a rectangle: four closed sides around the element.\n"
                        "No other marks on the photo. Or type skip."),
-            "duplicate": "You had already sent me this photo. Would you like to add metric information to it? (yes/no)",
+            "duplicate": "You had already sent me this photo: let's add the MQI information (type skip if you don't need it).",
             "perspective": ("⚠️ Width and height give scales {pct}% apart: the photo may not be square-on, "
                             "or the sizes may be swapped. "),
             "saved": "✅ Sizes saved with the photo (scale: {scale}).",
@@ -600,6 +616,15 @@ PHOTO = {
 }
 SKIP = {"salta", "skip", "no", "-", "niente", "nessuna", "none"}
 # Motivo dello scatto che apre la domanda sulle informazioni metriche.
+# Vista della foto nel pannello MQI: numero o parola, in italiano o in inglese.
+VIEW_WORDS = {
+    "front": {"1", "fronte", "frontale", "front", "prospetto"},
+    "thickness": {"2", "spessore", "sezione", "thickness", "section", "side"},
+    "isometric": {"3", "isometrica", "isometrico", "iso", "isometric", "prospettiva"},
+    "unit": {"4", "elemento", "mattone", "concio", "pietra", "unit", "brick", "stone", "block"},
+}
+MEASURABLE_VIEWS = {"front", "thickness", "unit"}  # sull'isometrica una scala sola non vale
+PANEL_WINDOW = 6 * 3600  # secondi: entro questo tempo si chiede se e' lo stesso pannello
 MQI_RE = re.compile(r"\bmqi\b|qualit|quality|indice di qualit", re.IGNORECASE)
 FLOW_TTL = 24 * 3600  # secondi: oltre, le domande in sospeso decadono
 FLOW_BATCH = 10 * 60  # secondi: foto arrivate entro questo intervallo sono lo stesso invio
@@ -621,8 +646,21 @@ def _next_question(flow: dict, words: dict) -> str:
         return words["askPosition"]
     if flow.get("needNote"):
         return words["askNote"]
+    if flow.get("askPanel"):
+        return words["metric"]["panel"].format(**flow["askPanel"]["last"])
+    if flow.get("mqiViews"):
+        # Con piu' foto la domanda mostra quella a cui si riferisce.
+        media = _submission_preview(flow["mqiViews"][0]) if flow.get("mqiShow") else None
+        return words["metric"]["view"] + (f"\n\nMEDIA:{media}" if media else "")
     if flow.get("askMetric"):
         # Senza foto: la foto da misurare arriva dopo il si', con le istruzioni.
+        if flow.get("askMetricMore"):
+            # Finita una foto, la domanda vale per tutte le altre dello stesso invio.
+            n = len(flow["askMetric"])
+            what = words["metric"]["moreOne"] if n == 1 else words["metric"]["moreMany"].format(n=n)
+            return words["metric"]["more"].format(what=what)
+        if len(flow["askMetric"]) > 1:
+            return words["metric"]["askMany"].format(n=len(flow["askMetric"]))
         return words["metric"]["ask"]
     return ""
 
@@ -637,6 +675,33 @@ def _next_question(flow: dict, words: dict) -> str:
 # un'immagine con le quote. Una foto rimandata in questo passo non e' un nuovo
 # contributo. Stati nel photoFlow: askMetric (si/no), awaitDrawing (la foto),
 # awaitMeasure (la misura), confirmMetric (si/no sull'immagine quotata).
+
+def _submission_preview(submission_id: str) -> Path | None:
+    entry = next((s for s in queue.load_submissions() if s["id"] == submission_id), None)
+    return queue.preview_jpeg(queue.INCOMING / entry["file"]) if entry else None
+
+
+def _start_mqi(user_id: str, flow: dict, ids: list[str]) -> None:
+    """Foto MQI: pannello (nuovo, o quello di poco fa se il contributore conferma) e vista."""
+    ids = [i for i in ids if i not in flow.get("mqiViews", [])]
+    if not ids:
+        return
+    flow["mqiViews"] = flow.get("mqiViews", []) + ids
+    flow["mqiShow"] = flow.get("mqiShow") or len(flow["mqiViews"]) > 1
+    if flow.get("mqiPanel") or flow.get("askPanel"):
+        return
+    last = (queue._preferences().get(queue.contributor_key(user_id), {}) or {}).get("lastPanel")
+    if last and (datetime.now(timezone.utc) - datetime.fromisoformat(last["at"])).total_seconds() < PANEL_WINDOW:
+        local = datetime.fromisoformat(last["at"]).astimezone()
+        flow["askPanel"] = {"id": last["id"], "last": {"n": last.get("n", 1), "time": local.strftime("%H:%M")}}
+    else:
+        flow["mqiPanel"] = queue.new_mqi_panel()
+
+
+def _parse_view(answer: str) -> str | None:
+    word = answer.lower().strip(".!").split()[0] if answer.strip() else ""
+    return next((view for view, words in VIEW_WORDS.items() if word in words), None)
+
 
 def _metric_error(words: dict, code: str, shape_type: str = "line") -> str:
     errors = words["metric"]["errors"]
@@ -720,7 +785,8 @@ def _metric_shape_ok(user_id: str, flow: dict, words: dict, submission_id: str, 
 
 def _metric_next(flow: dict) -> dict | None:
     """Stato dopo aver chiuso le misure di una foto: la prossima, se ce n'e'."""
-    pending = [k for k in ("needPosition", "needNote", "askMetric", "adminQuestion") if flow.get(k)]
+    pending = [k for k in ("needPosition", "needNote", "askPanel", "mqiViews", "askMetric", "adminQuestion")
+               if flow.get(k)]
     return flow if pending else None
 
 
@@ -795,10 +861,15 @@ def intake_photos(session_id="", user_message=None, sender_id="", platform="", *
         flow = queue.get_photo_flow(user_id) or {}
         flow.setdefault("needPosition", [])
         flow.setdefault("needNote", [])
-        flow["askMetric"] = list(dict.fromkeys(resent + [i for i in flow.get("askMetric", []) if i not in resent]))
+        # Prima la vista (e il pannello), poi le misure se la vista e' misurabile.
+        known = {s["id"]: s for s in queue.load_submissions() if s["id"] in resent}
+        panel = next((known[i]["mqi"]["panel"] for i in resent if (known.get(i) or {}).get("mqi")), None)
+        if panel and not flow.get("mqiPanel"):
+            flow["mqiPanel"] = panel  # foto gia' in un pannello: resta li'
+        _start_mqi(user_id, flow, resent)
         flow["at"] = datetime.now(timezone.utc).isoformat()
         queue.set_photo_flow(user_id, flow)
-        parts.append(words["metric"]["duplicate"])
+        parts.append(words["metric"]["duplicate"] + "\n\n" + _next_question(flow, words))
     if accepted:
         flow = queue.get_photo_flow(user_id) or {}
         # Le domande su foto di un invio precedente (oltre FLOW_BATCH) si chiudono: la
@@ -813,10 +884,11 @@ def intake_photos(session_id="", user_message=None, sender_id="", platform="", *
         if not caption:
             flow["needNote"] = sorted(set(flow.get("needNote", [])) | set(accepted))
         elif MQI_RE.search(caption):
-            flow["askMetric"] = list(dict.fromkeys(flow.get("askMetric", []) + accepted))
+            _start_mqi(user_id, flow, accepted)
         flow["at"] = datetime.now(timezone.utc).isoformat()
-        queue.set_photo_flow(user_id, flow if (flow["needPosition"] or flow["needNote"]
-                                               or flow.get("askMetric") or flow.get("adminQuestion")) else None)
+        queue.set_photo_flow(user_id, flow if (flow["needPosition"] or flow["needNote"] or flow.get("askPanel")
+                                               or flow.get("mqiViews") or flow.get("askMetric")
+                                               or flow.get("adminQuestion")) else None)
         parts.append(words["received"] if len(accepted) == 1 else words["receivedMany"].format(n=len(accepted)))
         question = _next_question(flow, words)
         parts.append(question or words["done"])
@@ -849,6 +921,10 @@ def _flow_alive(user_id: str, flow: dict) -> bool:
 
 def _after_metric(user_id: str, flow: dict, words: dict, message: str) -> dict:
     """Chiuse le misure di una foto: la prossima domanda, o la conferma finale."""
+    if flow.get("askMetric"):
+        flow["askMetricMore"] = True
+    else:
+        flow.pop("askMetricMore", None)
     question = _next_question(flow, words)
     if question:
         flow["at"] = datetime.now(timezone.utc).isoformat()
@@ -923,7 +999,7 @@ def _photo_flow_step(user_id: str, text: str):
     elif flow.get("needNote"):
         if answer.lower().strip(".!") not in SKIP:
             if MQI_RE.search(answer):
-                flow["askMetric"] = list(dict.fromkeys(flow.get("askMetric", []) + flow["needNote"]))
+                _start_mqi(user_id, flow, flow["needNote"])
             for submission_id in flow["needNote"]:
                 try:
                     queue.add_comment(user_id, submission_id, answer)
@@ -963,6 +1039,46 @@ def _photo_flow_step(user_id: str, text: str):
         flow["at"] = datetime.now(timezone.utc).isoformat()
         queue.set_photo_flow(user_id, flow)
         return {"action": "handled", "reply": words["metric"]["retry"]}
+    elif flow.get("askPanel"):
+        asked = flow["askPanel"]
+        if lowered in YES_WORDS:
+            flow["mqiPanel"] = asked["id"]
+        elif lowered in NO_WORDS:
+            flow["mqiPanel"] = queue.new_mqi_panel()
+        elif lowered in SKIP:
+            for key in ("mqiViews", "mqiPanel", "mqiShow"):
+                flow.pop(key, None)
+        else:
+            flow["at"] = datetime.now(timezone.utc).isoformat()
+            queue.set_photo_flow(user_id, flow)
+            return {"action": "handled", "reply": _next_question(flow, words)}
+        flow.pop("askPanel")
+    elif flow.get("mqiViews") and lowered in SKIP and lowered not in NO_WORDS:
+        for key in ("mqiViews", "mqiPanel", "mqiShow", "askPanel"):
+            flow.pop(key, None)
+    elif flow.get("mqiViews"):
+        view = _parse_view(answer)
+        if view is None:
+            flow["at"] = datetime.now(timezone.utc).isoformat()
+            queue.set_photo_flow(user_id, flow)
+            return {"action": "handled", "reply": _next_question(flow, words)}
+        submission_id = flow["mqiViews"].pop(0)
+        panel = flow.get("mqiPanel") or queue.new_mqi_panel()
+        flow["mqiPanel"] = panel
+        try:
+            queue.set_mqi(user_id, submission_id, panel, view)
+        except queue.IntakeError:
+            pass  # foto tolta nel frattempo
+        else:
+            last = (queue._preferences().get(queue.contributor_key(user_id), {}) or {}).get("lastPanel") or {}
+            count = last.get("n", 0) + 1 if last.get("id") == panel else 1
+            queue._set_preference(user_id, lastPanel={"id": panel, "n": count,
+                                                      "at": datetime.now(timezone.utc).isoformat()})
+            if view in MEASURABLE_VIEWS:
+                flow["askMetric"] = flow.get("askMetric", []) + [submission_id]
+        if not flow["mqiViews"]:
+            for key in ("mqiViews", "mqiPanel", "mqiShow"):
+                flow.pop(key, None)
     elif flow.get("askMetric"):
         submission_id = flow["askMetric"].pop(0)
         if lowered in YES_WORDS:
@@ -970,7 +1086,11 @@ def _photo_flow_step(user_id: str, text: str):
             flow["at"] = datetime.now(timezone.utc).isoformat()
             queue.set_photo_flow(user_id, flow)
             return {"action": "handled", "reply": _metric_draw_prompt(user_id, submission_id, words)}
-        if lowered not in SKIP and lowered not in NO_WORDS:
+        if lowered in SKIP or lowered in NO_WORDS:
+            # «No» vale per tutto l'invio: non si ripete la domanda foto per foto.
+            flow["askMetric"] = []
+            flow.pop("askMetricMore", None)
+        else:
             flow["askMetric"].insert(0, submission_id)
             flow["at"] = datetime.now(timezone.utc).isoformat()
             queue.set_photo_flow(user_id, flow)

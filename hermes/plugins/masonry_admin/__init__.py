@@ -106,16 +106,50 @@ def _pending() -> list[dict]:
     return sorted(rows, key=lambda r: r["createdAt"])
 
 
+# I numeri di /f1, /accetta1, /rifiuta1 sono quelli dell'ultimo elenco di /coda,
+# salvati qui: dopo una decisione non scorrono, quindi /rifiuta2 toccato nello
+# stesso elenco resta la foto che si vedeva accanto, non quella che ne ha preso il posto.
+QUEUE_NUMBERS = REPO / "incoming" / "reports" / "coda-numeri.json"
+
+
+def _numbered(rows: list[dict]) -> None:
+    QUEUE_NUMBERS.parent.mkdir(parents=True, exist_ok=True)
+    QUEUE_NUMBERS.write_text(json.dumps([r["id"] for r in rows[:SLOTS]]))
+
+
+def _slot_entry(n: int) -> tuple[dict | None, str]:
+    """Foto n. n dell'ultimo /coda, se e' ancora in attesa; altrimenti il motivo."""
+    rows = _pending()
+    try:
+        ids = json.loads(QUEUE_NUMBERS.read_text())
+    except (OSError, ValueError):
+        _numbered(rows)
+        ids = [r["id"] for r in rows[:SLOTS]]
+    if n > len(ids):
+        return None, f"Non c'e' una foto n. {n} nell'ultimo elenco: /coda per quello aggiornato."
+    row = next((r for r in rows if r["id"] == ids[n - 1]), None)
+    if row is None:
+        return None, f"La foto n. {n} e' gia' stata decisa: /coda per l'elenco aggiornato."
+    return row, ""
+
+
+MQI_VIEWS = {"front": "fronte", "thickness": "spessore", "isometric": "isometrica", "unit": "elemento"}
+
+
 def coda(raw: str) -> str:
     del raw
     rows = _pending()
+    _numbered(rows)
     if not rows:
         return "📥 Nessuna foto da moderare."
-    lines = ["📥 Foto da moderare — /f… per vederla, /accetta… per accettarla", ""]
+    lines = ["📥 Foto da moderare — /f vedi · /accetta · /rifiuta (ti chiedo il motivo)", ""]
     for n, row in enumerate(rows, 1):
-        where = (row.get("locationHint") or "") if row.get("lat") is None else f"{row['lat']:.3f},{row['lng']:.3f}"
-        slot = f"/f{n} /accetta{n}" if n <= SLOTS else f"/foto {row['id'][:6]}"
-        lines.append(f"{slot}  {row['createdAt'][:10]}  {row['originalName']}  {where}".rstrip())
+        mark = ((" 🧱" if row.get("mqi") else "") + (" 📏" if row.get("metric") else "")
+                + ("" if row.get("lat") is not None else " · senza posizione"))
+        slot = f"/f{n} /accetta{n} /rifiuta{n}" if n <= SLOTS else f"/foto {row['id'][:6]}"
+        lines.append(f"{slot} {row['originalName']}{mark}")
+    if len(rows) > SLOTS:
+        lines.append(f"\nDecise queste {SLOTS}, /coda mostra le successive.")
     return "\n".join(lines)
 
 
@@ -138,10 +172,23 @@ def foto(raw: str) -> str:
     ]
     if entry.get("notes"):
         lines.append(f"💬 {entry['notes']}")
-    ids = [row["id"] for row in _pending()]
+    if entry.get("mqi"):
+        view = MQI_VIEWS.get(entry["mqi"].get("view"), entry["mqi"].get("view"))
+        lines.append(f"🧱 MQI: pannello {entry['mqi'].get('panel')}, vista {view}")
+    if entry.get("metric"):
+        m = entry["metric"]
+        sizes = " × ".join(f"{x['mm'] / 10:g} cm" for x in m["shapes"][0]["measures"])
+        lines.append(f"📏 {sizes} · 1 px = {m['mmPerPx']:.2f} mm"
+                     + (" · ⚠️ prospettiva" if m.get("warnings") else ""))
+    try:
+        ids = json.loads(QUEUE_NUMBERS.read_text())
+    except (OSError, ValueError):
+        ids = []
     n = ids.index(entry["id"]) + 1 if entry["id"] in ids else 0
-    accept = f"/accetta{n}" if 0 < n <= SLOTS else f"/accetta {entry['id'][:6]} [nota]"
-    lines.append(f"\n{accept}  ·  /rifiuta {entry['id'][:6]} <motivo>")
+    if entry.get("status") == "pending" and n:
+        lines.append(f"\n/accetta{n}  ·  /rifiuta{n} (ti chiedo il motivo)")
+    else:
+        lines.append(f"\n/accetta {entry['id'][:6]} [nota]  ·  /rifiuta {entry['id'][:6]} <motivo>")
     lines.append(f"Chiedere all'autore: /chiedi {entry['id'][:6]} posizione   (o una domanda al posto di posizione)")
     # Telegram non mostra l'HEIC degli iPhone: si manda un'anteprima JPEG.
     original = Path(entry["path"])
@@ -674,7 +721,7 @@ GROUPS = [
         ("archivio", stato, "Archivio e contributi in sintesi"),
     ]),
     ("📥 Foto dei contributori", [
-        ("coda", coda, "Foto da moderare (/f1… per vederle, /accetta1… per accettarle)"),
+        ("coda", coda, "Foto da moderare (/f1… per vederle, /accetta1… per accettarle, /rifiuta1… per rifiutarle)"),
         ("foto", foto, "Dettagli e anteprima di una foto: /foto <id>"),
         ("accetta", accetta, "Accetta una foto: /accetta <id> [nota]"),
         ("accetta_tutto", accetta_tutto, "Accetta tutte le foto in coda: /accetta_tutto [nota]"),
@@ -713,21 +760,62 @@ COMMANDS = [command for _, commands in GROUPS for command in commands]
 def _slot(n: int):
     def show(raw: str) -> str:
         del raw
-        rows = _pending()
-        if n > len(rows):
-            return f"Non c'e' una foto n. {n} in attesa: /coda per l'elenco aggiornato."
-        return foto(rows[n - 1]["id"])
+        row, why = _slot_entry(n)
+        return foto(row["id"]) if row else why
     return show
 
 
 def _accept_slot(n: int):
     def accept(raw: str) -> str:
-        rows = _pending()
-        if n > len(rows):
-            return f"Non c'e' una foto n. {n} in attesa: /coda per l'elenco aggiornato."
-        row = rows[n - 1]
+        row, why = _slot_entry(n)
+        if not row:
+            return why
         return f"{row['originalName']} ({row['id'][:6]}): " + accetta(f"{row['id']} {raw}".strip())
     return accept
+
+
+# /rifiutaN senza motivo: il motivo e' il messaggio successivo, raccolto dal portiere
+# (post_gateway_admission) prima che arrivi al modello. In memoria: un riavvio lo annulla.
+_REJECTING: dict[str, object] = {}
+REJECT_TTL = 15 * 60  # secondi
+CANCEL = {"annulla", "no", "stop", "lascia stare"}
+
+
+def _reject_slot(n: int):
+    def reject(raw: str) -> str:
+        row, why = _slot_entry(n)
+        if not row:
+            return why
+        if raw.strip():
+            return f"{row['originalName']} ({row['id'][:6]}): " + rifiuta(f"{row['id']} {raw}".strip())
+        import time
+
+        _REJECTING.clear()
+        _REJECTING.update({"id": row["id"], "name": row["originalName"], "at": time.time()})
+        return (f"🗑 Motivo del rifiuto di {row['originalName']}? Scrivilo nel prossimo messaggio: "
+                "arriva al contributore. (annulla per non rifiutarla)")
+    return reject
+
+
+def gate(platform, source, text, **kwargs):
+    """Raccoglie il motivo dopo /rifiutaN; ogni altro messaggio prosegue come sempre."""
+    del platform, source, kwargs
+    if not _REJECTING:
+        return None
+    import time
+
+    text = (text or "").strip()
+    pending = dict(_REJECTING)
+    if text.startswith("/") or time.time() - float(pending["at"]) > REJECT_TTL:
+        _REJECTING.clear()  # un altro comando, o una domanda dimenticata: si lascia perdere
+        return None
+    if not text:
+        return None
+    _REJECTING.clear()
+    if text.lower().strip(".!") in CANCEL:
+        return {"action": "handled", "reply": f"Va bene, {pending['name']} resta in coda."}
+    reply = f"{pending['name']} ({str(pending['id'])[:6]}): " + rifiuta(f"{pending['id']} {text}")
+    return {"action": "handled", "reply": reply}
 
 
 def _admit_slot(n: int):
@@ -758,6 +846,7 @@ def aiuto(raw: str) -> str:
 def register(ctx) -> None:
     # Nomi diversi da quelli di PETRAS (/aiuto, /stato sono comandi rapidi del
     # profilo principale e avrebbero la precedenza).
+    ctx.register_hook("post_gateway_admission", gate)
     ctx.register_command("aiutom", aiuto, description="Elenco dei comandi dell'archivio")
     for name, handler, description in COMMANDS:
         # Hermes cerca i comandi con i trattini bassi trasformati in trattini
@@ -767,5 +856,6 @@ def register(ctx) -> None:
     for n in range(1, SLOTS + 1):
         ctx.register_command(f"f{n}", _slot(n), description=f"Foto n. {n} della coda")
         ctx.register_command(f"accetta{n}", _accept_slot(n), description=f"Accetta la foto n. {n} della coda")
+        ctx.register_command(f"rifiuta{n}", _reject_slot(n), description=f"Rifiuta la foto n. {n} della coda (chiede il motivo)")
         ctx.register_command(f"ammetti{n}", _admit_slot(n), description=f"Accetta la richiesta d'invito n. {n}")
         ctx.register_command(f"p{n}", _proposal_slot(n), description=f"Proposte per la foto n. {n}")

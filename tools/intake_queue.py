@@ -1075,30 +1075,50 @@ def metric_reference(user_id: str, submission_id: str) -> tuple[dict[str, Any], 
     return entry, preview, width, height
 
 
-def set_metric(user_id: str, submission_id: str, metric: dict[str, Any] | None) -> None:
-    """Informazioni metriche confermate dal contributore (None le toglie)."""
+def _set_photo_field(user_id: str, submission_id: str, field: str, value: Any) -> None:
+    """Dato di una foto del contributore (None lo toglie); se la foto e' gia'
+    nell'archivio, anche nel record, come la posizione."""
     key = contributor_key(user_id)
     with locked():
         submissions = load_submissions()
         entry = next((s for s in submissions if s["id"] == submission_id and s["contributorId"] == key), None)
         if entry is None:
             raise IntakeError("not_found", "Non trovo quella foto fra i tuoi invii.")
-        if metric is None:
-            entry.pop("metric", None)
+        if value is None:
+            entry.pop(field, None)
         else:
-            entry["metric"] = {**metric, "confirmedAt": now()}
+            entry[field] = value
         _save(INCOMING / "submissions.json", submissions)
         record_id = entry.get("recordId") if entry.get("status") == "ingested" else None
-    # Foto gia' nell'archivio: la metrica va anche nel record (come la posizione).
     if record_id:
         records = _load(RECORDS, [])
         for record in records:
             if record["id"] == record_id:
-                if metric is None:
-                    record.pop("metric", None)
+                if value is None:
+                    record.pop(field, None)
                 else:
-                    record["metric"] = entry["metric"]
+                    record[field] = value
         RECORDS.write_text(json.dumps(records, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def set_metric(user_id: str, submission_id: str, metric: dict[str, Any] | None) -> None:
+    """Informazioni metriche confermate dal contributore (None le toglie)."""
+    _set_photo_field(user_id, submission_id, "metric", None if metric is None else {**metric, "confirmedAt": now()})
+
+
+# Viste di un pannello per l'MQI: le foto che servono a compilarne la scheda.
+MQI_VIEWS = ("front", "thickness", "isometric", "unit")
+
+
+def set_mqi(user_id: str, submission_id: str, panel: str, view: str) -> None:
+    """Pannello MQI e vista di una foto (fronte, spessore, isometrica, elemento)."""
+    if view not in MQI_VIEWS:
+        raise IntakeError("bad_view", f"Vista sconosciuta: {view}")
+    _set_photo_field(user_id, submission_id, "mqi", {"panel": panel, "view": view})
+
+
+def new_mqi_panel() -> str:
+    return f"MQI-{now()[:10]}-{secrets.token_hex(2)}"
 
 
 def get_photo_flow(user_id: str) -> dict[str, Any] | None:
@@ -1378,6 +1398,10 @@ def apply(dry_run: bool = False) -> list[dict[str, Any]]:
             # il record nasce comunque pending e si cataloga dal pannello.
             if not record.get("tags") and entry.get("tags"):
                 record["tags"] = list(entry["tags"])
+            # Misure e pannello MQI dichiarati dal contributore passano al record.
+            for field in ("metric", "mqi"):
+                if entry.get(field):
+                    record[field] = entry[field]
             RECORDS.write_text(json.dumps(records, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
             submissions = load_submissions()

@@ -94,3 +94,17 @@ I numeri restano quelli della pagina finche' non se ne chiede una nuova (`incomi
 
 `/limite` mostra e cambia le foto al giorno per contributore (30 se non cambiato): `/limite 50` per tutti, `/limite Cognome off` senza limite per una persona, `/limite Cognome normale` per togliere l'eccezione. Sta in `incoming/settings.json`.
 
+
+## Moderare la coda
+
+`/coda` elenca le foto in attesa come `/f1 /accetta1 /rifiuta1 nome.jpg`: 🧱 indica una foto MQI, 📏 una foto con misure, «senza posizione» quelle da collocare. `/rifiutaN` chiede il motivo: il messaggio successivo lo diventa («annulla» lascia la foto in coda), oppure si scrive subito `/rifiuta1 motivo`. I numeri restano quelli dell'ultimo `/coda` (`incoming/reports/coda-numeri.json`): dopo una decisione non scorrono, e una foto gia' decisa viene segnalata.
+
+## Foto MQI: pannello, vista e misure
+
+Se il motivo dello scatto parla di MQI (o qualita'/quality), il bot dei contributori:
+
+1. raggruppa le foto dello stesso invio in un **pannello** (`MQI-AAAA-MM-GG-xxxx`); una foto MQI che arriva entro 6 ore da un pannello porta la domanda «e' lo stesso pannello di prima?»;
+2. chiede la **vista** di ogni foto: fronte, spessore, isometrica, elemento (mattone o concio singolo);
+3. per fronte, spessore ed elemento offre le **misure**: il contributore rimanda la stessa foto con una retta o un rettangolo disegnati sopra (✏️ di Telegram) e ne scrive la misura; il bot rimanda la foto quotata da confermare. Sull'isometrica le misure non si chiedono: in prospettiva una scala sola non vale.
+
+Pannello e vista finiscono nel campo `mqi` del contributo, le misure nel campo `metric` (scala in mm per pixel dell'originale e segni in coordinate relative 0-1); `/applica` li copia nel record. Il segno lo riconosce `tools/measure.py`, confrontando la foto disegnata con l'originale; se il rettangolo trovato non convince, il bot lo mostra e chiede conferma. L'esportazione verso rapidMQI e' da progettare.
