@@ -29,6 +29,7 @@ import { AdminPanel } from './AdminPanel';
 import { SuggestForm } from './SuggestForm';
 import { ImageDownload } from './ImageDownload';
 import { CitationPanel } from './CitationPanel';
+import { MetricOverlay, MqiSection, RecordBadges, hasMetric } from './MqiPanel';
 import rawRecords from './data/records.json';
 import rawSuggestions from './data/suggestions.json';
 import rawExcluded from './data/excluded.json';
@@ -264,6 +265,7 @@ function App() {
     recordFromHash() ? 'Record' : 'Home',
   );
   const [selectedTag, setSelectedTag] = useState('all');
+  const [selectedKind, setSelectedKind] = useState<'all' | 'mqi' | 'metric'>('all');
 
   // Avanti/indietro del browser e link incollati nella barra degli indirizzi.
   useEffect(() => {
@@ -295,11 +297,15 @@ function App() {
       record.lat !== null &&
       record.lng !== null,
   );
-  const visibleRecords = publicRecords.filter((record) =>
-    selectedTag === 'all'
-      ? true
-      : record.tags.some((tag) => tag.trim() === selectedTag),
+  const visibleRecords = publicRecords.filter(
+    (record) =>
+      (selectedTag === 'all' ||
+        record.tags.some((tag) => tag.trim() === selectedTag)) &&
+      (selectedKind === 'all' ||
+        (selectedKind === 'mqi' ? Boolean(record.mqi) : hasMetric(record))),
   );
+  const mqiCount = publicRecords.filter((record) => record.mqi).length;
+  const metricCount = publicRecords.filter(hasMetric).length;
   const activeTags = [
     ...publicRecords.reduce((counts, record) => {
       record.tags.forEach((rawTag) => {
@@ -463,6 +469,21 @@ function App() {
                     </option>
                   ))}
                 </select>
+                {(mqiCount > 0 || metricCount > 0) && (
+                  <select
+                    value={selectedKind}
+                    onChange={(event) => {
+                      setSelectedKind(event.target.value as 'all' | 'mqi' | 'metric');
+                      setMapRecordIds(null);
+                    }}
+                    className="h-9 rounded-md border bg-background px-3 text-sm"
+                    aria-label="Photos with MQI panel or measurements"
+                  >
+                    <option value="all">All photos</option>
+                    <option value="mqi">With MQI panel ({mqiCount})</option>
+                    <option value="metric">With measurements ({metricCount})</option>
+                  </select>
+                )}
               </div>
             </div>
             <ArchiveMap
@@ -569,7 +590,19 @@ function App() {
 
           {activeView === 'Record' && selectedRecord && (
             <RecordDetail
+              key={selectedRecord.id}
               record={selectedRecord}
+              siblings={
+                selectedRecord.mqi
+                  ? publicRecords.filter(
+                      (item) => item.mqi?.panel === selectedRecord.mqi?.panel,
+                    )
+                  : []
+              }
+              onOpen={(item) => {
+                openRecord(item);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               onBack={() => {
                 setActiveView('Explore');
                 if (window.location.hash.startsWith('#/record/')) {
@@ -728,9 +761,16 @@ function App() {
               <h2 className="text-xl font-semibold">
                 {mapRecordIds
                   ? 'Photos selected on the map'
-                  : selectedTag === 'all'
-                    ? 'All photos'
-                    : `Tagged “${selectedTag}”`}
+                  : [
+                      selectedTag === 'all' ? 'All photos' : `Tagged “${selectedTag}”`,
+                      selectedKind === 'mqi'
+                        ? 'with MQI panel'
+                        : selectedKind === 'metric'
+                          ? 'with measurements'
+                          : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
               </h2>
               {mapRecordIds && (
                 <button
@@ -766,6 +806,7 @@ function App() {
                   loading="lazy"
                 />
                 <span>{record.title}</span>
+                <RecordBadges record={record} />
               </button>
             ))}
           </div>
@@ -777,13 +818,20 @@ function App() {
 
 function RecordDetail({
   record,
+  siblings,
+  onOpen,
   onBack,
   onEdit,
 }: {
   record: MasonryRecord;
+  siblings: MasonryRecord[];
+  onOpen: (record: MasonryRecord) => void;
   onBack: () => void;
   onEdit?: () => void;
 }) {
+  // I segni si vedono solo a richiesta: la foto resta pulita per chi la guarda.
+  // (Il componente ha key={record.id}: cambiando foto si riparte nascosti.)
+  const [showMeasures, setShowMeasures] = useState(false);
   const details = [
     [
       'Location',
@@ -831,13 +879,28 @@ function RecordDetail({
           <div className="flex min-h-[420px] items-center justify-center overflow-hidden rounded-md bg-muted">
             {/* La derivata da 480 px e' versionata e quindi sempre disponibile
                 anche sul sito statico pubblicato. */}
-            {/* eslint-disable-next-line next/no-img-element */}
-            <img
-              src={`${BASE}${record.thumbnail}`}
-              alt={record.title}
-              className="max-h-[76vh] w-full object-contain"
-            />
+            <div className="relative">
+              {/* eslint-disable-next-line next/no-img-element */}
+              <img
+                src={`${BASE}${record.thumbnail}`}
+                alt={record.title}
+                className="block max-h-[76vh] max-w-full object-contain"
+              />
+              {showMeasures && record.metric && (
+                <MetricOverlay metric={record.metric} />
+              )}
+            </div>
           </div>
+          {hasMetric(record) && (
+            <button
+              type="button"
+              onClick={() => setShowMeasures((on) => !on)}
+              aria-pressed={showMeasures}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm font-semibold text-primary hover:bg-muted"
+            >
+              📏 {showMeasures ? 'Hide measurements' : 'Show measurements'}
+            </button>
+          )}
           <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
             <span>
               {record.location}, {record.country}
@@ -894,6 +957,8 @@ function RecordDetail({
               </div>
             ))}
           </dl>
+
+          <MqiSection record={record} siblings={siblings} onOpen={onOpen} />
 
           <div className="mt-5 flex flex-wrap gap-2">
             {record.tags.map((tag) => (

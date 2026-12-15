@@ -190,6 +190,23 @@
   transition: transform 180ms ease;
 }
 
+.thumbnail-card .record-badges {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 3px;
+  font-style: normal;
+}
+
+.thumbnail-card .record-badges b {
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.55);
+  padding: 1px 4px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
 .thumbnail-card:hover img {
   transform: scale(1.035);
 }

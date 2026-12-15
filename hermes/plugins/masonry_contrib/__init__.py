@@ -614,14 +614,14 @@ PHOTO = {
         },
     },
 }
-SKIP = {"salta", "skip", "no", "-", "niente", "nessuna", "none"}
+SKIP = {"salta", "skip", "no", "-", "niente", "nessuna", "nessuno", "none", "nothing", "pass"}
 # Motivo dello scatto che apre la domanda sulle informazioni metriche.
 # Vista della foto nel pannello MQI: numero o parola, in italiano o in inglese.
 VIEW_WORDS = {
-    "front": {"1", "fronte", "frontale", "front", "prospetto"},
-    "thickness": {"2", "spessore", "sezione", "thickness", "section", "side"},
-    "isometric": {"3", "isometrica", "isometrico", "iso", "isometric", "prospettiva"},
-    "unit": {"4", "elemento", "mattone", "concio", "pietra", "unit", "brick", "stone", "block"},
+    "front": {"1", "fronte", "frontale", "front", "frontal", "face", "prospetto", "paramento"},
+    "thickness": {"2", "spessore", "sezione", "thickness", "section", "cross-section", "side"},
+    "isometric": {"3", "isometrica", "isometrico", "iso", "isometric", "prospettiva", "perspective", "angled"},
+    "unit": {"4", "elemento", "mattone", "concio", "pietra", "unit", "element", "brick", "stone", "block"},
 }
 MEASURABLE_VIEWS = {"front", "thickness", "unit"}  # sull'isometrica una scala sola non vale
 PANEL_WINDOW = 6 * 3600  # secondi: entro questo tempo si chiede se e' lo stesso pannello

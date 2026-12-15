@@ -87,6 +87,33 @@ export type MasonryRecord = {
   strip: string;
   sourceFile?: string;
   sourceHash?: string;
+
+  // Dal bot dei contributori: pannello MQI e vista, misura disegnata sulla foto.
+  mqi?: MqiTag;
+  metric?: Metric;
+};
+
+/** Vista di una foto nel pannello MQI a cui appartiene. */
+export type MqiView = 'front' | 'thickness' | 'isometric' | 'unit';
+
+export type MqiTag = { panel: string; view: MqiView };
+
+/**
+ * Misura confermata dal contributore (tools/measure.py): scala in mm per pixel
+ * dell'originale orientato, segni in coordinate relative 0-1 della foto.
+ */
+export type Metric = {
+  unit: 'mm';
+  mmPerPx: number;
+  imageWidth: number;
+  imageHeight: number;
+  shapes: {
+    type: 'line' | 'rect';
+    points: [number, number][];
+    measures: { label: 'length' | 'base' | 'height'; mm: number; px: number }[];
+  }[];
+  warnings?: { code: string; mismatch?: number }[];
+  confirmedAt?: string;
 };
 
 /** Coordinate finite e comprese negli intervalli geografici validi. */
