@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="640" viewBox="0 0 380 640">
+<rect width="380" height="640" fill="#fff" />
+<rect x="20" y="20" width="340" height="600" rx="28" fill="#111" />
+<rect x="28" y="28" width="324" height="584" rx="22" fill="#dfe8e1" />
+<rect x="28" y="28" width="324" height="54" rx="22" fill="#fff" />
+<rect x="28" y="60" width="324" height="22" fill="#fff" />
+<circle cx="60" cy="55" r="15" fill="#8b1e1e" />
+<text x="60" y="60" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11" fill="#fff" font-weight="bold" text-anchor="middle">MA</text>
+<text x="84" y="53" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="bold" text-anchor="start">The Masonry Archive</text>
+<text x="84" y="69" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11" fill="#6b7785" font-weight="normal" text-anchor="start">bot</text>
+<rect x="40" y="100" width="151" height="32" rx="12" fill="#fff" />
+<text x="51" y="122" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">1/3 · Full name?</text>
+<rect x="237" y="142" width="103" height="32" rx="12" fill="#e3fbd3" />
+<text x="248" y="164" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">Jane Smith</text>
+<rect x="40" y="184" width="296" height="68" rx="12" fill="#fff" />
+<text x="51" y="206" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">2/3 · Role? Reply with the number:</text>
+<text x="51" y="224" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">1 Student · 2 PhD candidate</text>
+<text x="51" y="242" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">3 Researcher · 4 Professional</text>
+<rect x="310" y="262" width="30" height="32" rx="12" fill="#e3fbd3" />
+<text x="321" y="284" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">3</text>
+<rect x="40" y="304" width="248" height="32" rx="12" fill="#fff" />
+<text x="51" y="326" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">3/3 · University or company?</text>
+<rect x="149" y="346" width="191" height="32" rx="12" fill="#e3fbd3" />
+<text x="160" y="368" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">University of Bologna</text>
+<rect x="40" y="388" width="296" height="68" rx="12" fill="#fff" />
+<text x="51" y="410" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">Summary: Jane Smith</text>
+<text x="51" y="428" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">Researcher · University of Bologna</text>
+<text x="51" y="446" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">Licence and privacy OK? (yes/no)</text>
+<rect x="294" y="466" width="46" height="32" rx="12" fill="#e3fbd3" />
+<text x="305" y="488" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">yes</text>
+<rect x="28" y="560" width="324" height="44" fill="#fff" />
+<path d="M53 575 l-8 8 a4 4 0 0 0 6 6 l9 -9 a6 6 0 0 0 -9 -9 l-9 9 a8 8 0 0 0 12 12 l7 -7" fill="none" stroke="#6b7785" stroke-width="2.2" stroke-linecap="round" />
+<rect x="74" y="568" width="228" height="28" rx="14" fill="#f1f3f4" />
+<text x="86" y="587" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="12" fill="#6b7785" font-weight="normal" text-anchor="start">Message</text>
+<circle cx="327" cy="582" r="14" fill="#3390ec" />
+<path d="M321 582 l12 -6 l-4 6 l4 6 z" fill="#fff" />
+</svg>

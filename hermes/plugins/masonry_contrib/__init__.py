@@ -311,23 +311,30 @@ TOOLS = [
 # riceve una risposta fissa e il modello non viene chiamato, cosi' uno
 # sconosciuto non tiene occupata la CPU. L'hook gira solo per questo profilo.
 
+# Guida illustrata (tools/make_guide.py): due pagine del sito non collegate dal menu,
+# e le figure essenziali in PNG, che il bot manda a registrazione completata.
+GUIDE = {"it": f"{queue.SITE}guida/", "en": f"{queue.SITE}guide/"}
+GUIDE_IMAGES = Path(__file__).resolve().parent / "guide"
+
+
+def _guide_media(language: str) -> str:
+    """Righe MEDIA: con le figure della guida che esistono (file, didascalia)."""
+    files = [GUIDE_IMAGES / f"{language}-{name}.png" for name in ("file", "caption")]
+    return "".join(f"\nMEDIA:{path}" for path in files if path.exists())
+
+
 WELCOME_LOCKED = (
-    "🧱 Welcome! · Benvenuto!\n\n"
-    "🇬🇧 The Masonry Archive collects photos of historic masonry for an open research archive.\n"
-    "1. Type your invitation code here. No code? Write in one message who you are (name, "
-    "institution, role) and why you'd like to contribute: the administrator will reply here, "
-    "please wait for the answer.\n"
-    "2. Choose your language and register (5 quick questions).\n"
-    "3. Send your photos as FILES (📎 → File) so they keep their GPS position. If a photo has no "
-    "position: send your location (📎 → Location) if you are on site, or type the address if it's "
-    "an older photo from your library.\n\n"
-    "🇮🇹 The Masonry Archive raccoglie foto di murature storiche per un archivio di ricerca aperto.\n"
-    "1. Scrivi qui il codice d'invito. Non ce l'hai? Scrivi in un messaggio chi sei (nome, ente, "
-    "ruolo) e perche' vuoi contribuire: l'amministratore ti rispondera' qui, attendi la risposta.\n"
-    "2. Scegli la lingua e registrati (5 domande veloci).\n"
-    "3. Invia le foto come FILE (📎 → File), cosi' mantengono la posizione GPS. Se una foto non ha "
-    "la posizione: manda la tua posizione (📎 → Posizione) se sei sul posto, oppure scrivi "
-    "l'indirizzo se e' una foto vecchia della tua galleria."
+    "🧱 The Masonry Archive\n\n"
+    "🇮🇹 Benvenuto! Raccogliamo foto di murature storiche per un archivio di ricerca aperto.\n"
+    "• Hai un codice d'invito? Scrivilo qui.\n"
+    "• Non ce l'hai? Presentati in UN messaggio: nome e cognome, ruolo, università o azienda, "
+    "e perche' vuoi contribuire. L'amministratore ti rispondera' qui.\n"
+    f"📖 Guida illustrata: {GUIDE['it']}\n\n"
+    "🇬🇧 Welcome! We collect photos of historic masonry for an open research archive.\n"
+    "• Have an invitation code? Type it here.\n"
+    "• No code? Introduce yourself in ONE message: full name, role, university or company, "
+    "and why you'd like to contribute. The administrator will reply here.\n"
+    f"📖 Illustrated guide: {GUIDE['en']}"
 )
 CHOOSE_LANGUAGE = (
     "🧱 Welcome to The Masonry Archive! · Benvenuto in The Masonry Archive!\n\n"
@@ -354,7 +361,10 @@ MIN_REQUEST_LENGTH = 20
 # solo da registrati, per le foto e le domande libere. ORCID, laboratorio ed
 # email restano facoltativi: si aggiungono dopo, chiedendolo al bot.
 
-STEPS = ("firstName", "lastName", "affiliation", "role", "terms")
+# Tre domande e il riepilogo da confermare, che porta anche licenza e privacy.
+# "v" distingue le registrazioni a meta' del flusso precedente (5 domande), che ripartono.
+STEPS = ("fullName", "role", "affiliation", "terms")
+FLOW_VERSION = 2
 ROLE_WORDS = {
     "Student": {"1", "student", "studente", "studentessa"},
     "PhD candidate": {"2", "phd", "phd candidate", "dottorando", "dottoranda", "dottorato"},
@@ -363,99 +373,152 @@ ROLE_WORDS = {
 }
 YES = {"si", "sì", "yes", "y", "s", "ok", "okay", "accetto", "accetta", "i agree", "agree", "va bene", "certo", "d'accordo"}
 NO = {"no", "n", "non accetto", "rifiuto", "decline"}
+EDIT = {"correggi", "modifica", "cambia", "rifai", "edit", "change", "correct", "fix", "redo"}
+ROLE_NAMES = {
+    "it": {"Student": "Studente", "PhD candidate": "Dottorando", "Researcher": "Ricercatore",
+           "Professional": "Professionista"},
+    "en": {role: role for role in ("Student", "PhD candidate", "Researcher", "Professional")},
+}
+# Particelle che aprono un cognome composto: "Giovanni De Maria", "Anna van der Berg".
+SURNAME_PARTICLES = {"de", "di", "da", "del", "della", "dei", "degli", "delle", "dal", "dalla", "lo", "la",
+                     "le", "van", "von", "der", "den", "du", "dos", "das", "do", "mac", "mc", "st", "st.",
+                     "san", "santa", "d'", "y", "al", "el", "ben", "bin", "ter", "ten"}
+
+
+def split_name(full: str) -> tuple[str, str]:
+    """Nome e cognome da «Nome Cognome»; il cognome comincia alla prima particella, se c'e',
+    altrimenti e' l'ultima parola («Maria Grazia Rossi» → Maria Grazia / Rossi)."""
+    words = full.split()
+    if len(words) < 2:
+        return full.strip(), ""
+    for i in range(1, len(words) - 1):
+        if words[i].lower() in SURNAME_PARTICLES or words[i].lower().startswith(("d'", "o'")):
+            return " ".join(words[:i]), " ".join(words[i:])
+    return " ".join(words[:-1]), words[-1]
 
 REGISTRATION = {
     "it": {
-        "intro": "Perfetto, ti scrivo in italiano. Bastano cinque domande per registrarti.",
-        "firstName": "1/5 · Il tuo nome?",
-        "lastName": "2/5 · Il tuo cognome?",
-        "affiliation": "3/5 · La tua affiliazione (università, ente, studio)?",
-        "role": "4/5 · Il tuo ruolo? Rispondi con il numero:\n1 Studente · 2 Dottorando · 3 Ricercatore · 4 Professionista",
+        "intro": "Perfetto, ti scrivo in italiano. Tre domande e sei registrato.",
+        "fullName": "1/3 · Nome e cognome? (es. Mario Rossi)",
+        "role": "2/3 · Ruolo? Rispondi con il numero:\n1 Studente · 2 Dottorando · 3 Ricercatore · 4 Professionista",
+        "affiliation": "3/3 · Università o azienda? (es. Università di Bologna)",
         "terms": (
-            "5/5 · Inviando foto confermi di averle scattate tu e le concedi con licenza "
-            "Creative Commons Attribution 4.0 (CC BY 4.0): chiunque puo' riusarle citandoti.\n"
-            "Privacy: conserviamo nome, affiliazione, ruolo e il tuo ID Telegram solo per attribuirti le foto e "
-            "avvisarti dell'esito. Le foto restano private fino alla revisione; quelle non accettate vengono "
-            "eliminate. Puoi chiedere in ogni momento di cancellare i tuoi dati.\n\nAccetti? (si/no)"
+            "Riepilogo\n"
+            "👤 Nome: {first} · Cognome: {last}\n"
+            "🎓 Ruolo: {role}\n"
+            "🏛 Università o azienda: {affiliation}\n\n"
+            "Inviando foto confermi di averle scattate tu e le concedi con licenza Creative Commons "
+            "Attribution 4.0 (CC BY 4.0): chiunque puo' riusarle citandoti. Conserviamo nome, ruolo, "
+            "affiliazione e il tuo ID Telegram solo per attribuirti le foto e avvisarti dell'esito; le foto non "
+            "accettate vengono eliminate e puoi chiedere in ogni momento di cancellare i tuoi dati.\n\n"
+            "Dati giusti e accetti? Rispondi si. Per correggerli scrivi correggi."
         ),
+        "fullNameShort": "Scrivi nome e cognome insieme, in un solo messaggio. ",
         "invalid": "Non ho capito. ",
-        "declined": "Senza il consenso non posso registrarti. Se cambi idea, scrivi si.",
+        "restart": "Ok, ricominciamo.",
+        "declined": "Senza il consenso non posso registrarti. Se cambi idea scrivi si, per correggere i dati scrivi correggi.",
         "photoFirst": "Prima completiamo la registrazione, poi potrai inviare le foto. ",
         "done": (
             "✅ Registrazione completata, {name}! Ora puoi inviare le foto.\n\n"
-            "📎 Inviale come FILE (graffetta → File), non come foto: Telegram cancella il GPS dalle foto "
-            "compresse. Nella didascalia scrivi pure perche' la carichi (es. «evidente stato di degrado»).\n"
+            "📎 Inviale come FILE (graffetta → File → la foto): cosi' conservano posizione GPS e data.\n"
+            "✍️ Nella didascalia scrivi perche' la invii (es. «degrado dei giunti di malta»).\n"
+            "📖 Guida illustrata: {guide}\n\n"
             "ORCID, laboratorio o email si possono aggiungere quando vuoi: chiedimelo."
         ),
     },
     "en": {
-        "intro": "Great, I'll write to you in English. Five questions and you're registered.",
-        "firstName": "1/5 · Your first name?",
-        "lastName": "2/5 · Your last name?",
-        "affiliation": "3/5 · Your affiliation (university, institution, firm)?",
-        "role": "4/5 · Your role? Reply with the number:\n1 Student · 2 PhD candidate · 3 Researcher · 4 Professional",
+        "intro": "Great, I'll write to you in English. Three questions and you're registered.",
+        "fullName": "1/3 · Full name? (e.g. Jane Smith)",
+        "role": "2/3 · Role? Reply with the number:\n1 Student · 2 PhD candidate · 3 Researcher · 4 Professional",
+        "affiliation": "3/3 · University or company? (e.g. University of Bologna)",
         "terms": (
-            "5/5 · By sending photos you confirm that you took them yourself and you license them under "
-            "Creative Commons Attribution 4.0 (CC BY 4.0): anyone may reuse them, crediting you.\n"
-            "Privacy: we keep your name, affiliation, role and Telegram ID only to credit your photos and tell "
-            "you the outcome. Photos stay private until reviewed; photos that aren't accepted are deleted. You "
-            "can ask to delete your data at any time.\n\nDo you agree? (yes/no)"
+            "Summary\n"
+            "👤 First name: {first} · Last name: {last}\n"
+            "🎓 Role: {role}\n"
+            "🏛 University or company: {affiliation}\n\n"
+            "By sending photos you confirm that you took them and you license them under Creative Commons "
+            "Attribution 4.0 (CC BY 4.0): anyone may reuse them, crediting you. We keep your name, role, "
+            "affiliation and Telegram ID only to credit your photos and tell you the outcome; photos that aren't "
+            "accepted are deleted, and you can ask to delete your data at any time.\n\n"
+            "All correct and do you agree? Reply yes. To change something, type edit."
         ),
+        "fullNameShort": "Please type your first and last name together, in one message. ",
         "invalid": "Sorry, I didn't get that. ",
-        "declined": "I can't register you without your consent. If you change your mind, type yes.",
+        "restart": "OK, let's start again.",
+        "declined": "I can't register you without your consent. If you change your mind type yes; to change your details type edit.",
         "photoFirst": "Let's finish the registration first, then you can send photos. ",
         "done": (
             "✅ You're registered, {name}! You can send photos now.\n\n"
-            "📎 Send them as FILES (paperclip → File), not as photos: Telegram strips the GPS from compressed "
-            "photos. Use the caption to say why you're sending it (e.g. \"evident decay\").\n"
+            "📎 Send them as FILES (paperclip → File → the photo): this keeps their GPS position and date.\n"
+            "✍️ Use the caption to say why you're sending it (e.g. \"decay of the mortar joints\").\n"
+            "📖 Illustrated guide: {guide}\n\n"
             "You can add ORCID, lab or email whenever you like: just ask me."
         ),
     },
 }
 
 
-def _question(language: str, step: int) -> str:
-    return REGISTRATION[language][STEPS[step]]
+def _start_registration(user_id: str, language: str, prefix: str = "") -> dict:
+    queue.set_registration(user_id, {"v": FLOW_VERSION, "step": 0, "data": {}})
+    words = REGISTRATION[language]
+    return {"action": "handled", "reply": (prefix or words["intro"]) + "\n\n" + _question(language, 0)}
+
+
+def _question(language: str, step: int, data: dict | None = None) -> str:
+    words = REGISTRATION[language]
+    if STEPS[step] == "terms":
+        data = data or {}
+        return words["terms"].format(first=data.get("firstName", ""), last=data.get("lastName", ""),
+                                     role=ROLE_NAMES[language].get(data.get("role", ""), ""),
+                                     affiliation=data.get("affiliation", ""))
+    return words[STEPS[step]]
 
 
 def _registration_step(user_id: str, username: str, language: str, text: str):
     words = REGISTRATION[language]
     state = queue.get_registration(user_id)
-    if state is None:
-        # Registrazione mai iniziata (es. ammesso prima di questo flusso): il messaggio
-        # non e' una risposta, quindi si parte dalla prima domanda.
-        queue.set_registration(user_id, {"step": 0, "data": {}})
-        return {"action": "handled", "reply": words["intro"] + "\n\n" + _question(language, 0)}
+    if state is None or state.get("v") != FLOW_VERSION:
+        # Mai iniziata (ammesso prima di questo flusso) o lasciata a meta' con le vecchie
+        # cinque domande: il messaggio non e' una risposta, si parte dalla prima domanda.
+        return _start_registration(user_id, language)
     step, data = int(state.get("step", 0)), dict(state.get("data") or {})
     answer = " ".join(text.split())
     if not answer:  # una foto o un allegato senza testo
-        return {"action": "handled", "reply": words["photoFirst"] + _question(language, step)}
+        return {"action": "handled", "reply": words["photoFirst"] + _question(language, step, data)}
+    if answer.lower().strip(".!") in EDIT:
+        return _start_registration(user_id, language, words["restart"])
 
     field = STEPS[step]
-    if field in ("firstName", "lastName", "affiliation"):
-        if len(answer) > (160 if field == "affiliation" else 80) or answer.startswith("/"):
+    if field == "fullName":
+        first, last = split_name(answer)
+        if not last or len(answer) > 120 or answer.startswith("/"):
+            return {"action": "handled", "reply": words["fullNameShort"] + _question(language, step)}
+        data.update(firstName=first, lastName=last)
+    elif field == "affiliation":
+        if len(answer) > 160 or answer.startswith("/"):
             return {"action": "handled", "reply": words["invalid"] + _question(language, step)}
-        data[field] = answer
+        data["affiliation"] = answer
     elif field == "role":
         role = next((r for r, options in ROLE_WORDS.items() if answer.lower().strip(".") in options), "")
         if not role:
             return {"action": "handled", "reply": words["invalid"] + _question(language, step)}
         data["role"] = role
-    else:  # terms
+    else:  # terms: riepilogo e consenso
         reply = answer.lower().strip(".!")
         if reply in NO:
             return {"action": "handled", "reply": words["declined"]}
         if reply not in YES:
-            return {"action": "handled", "reply": words["invalid"] + _question(language, step)}
+            return {"action": "handled", "reply": words["invalid"] + _question(language, step, data)}
         try:
             queue.register_contributor(user_id, username, {**data, "language": language, "acceptTerms": True})
         except queue.IntakeError as error:
             return {"action": "handled", "reply": error.message}
         queue.set_registration(user_id, None)
-        return {"action": "handled", "reply": words["done"].format(name=data.get("firstName", ""))}
+        done = words["done"].format(name=data.get("firstName", ""), guide=GUIDE[language])
+        return {"action": "handled", "reply": done + "\n" + _guide_media(language)}
 
-    queue.set_registration(user_id, {"step": step + 1, "data": data})
-    return {"action": "handled", "reply": _question(language, step + 1)}
+    queue.set_registration(user_id, {"v": FLOW_VERSION, "step": step + 1, "data": data})
+    return {"action": "handled", "reply": _question(language, step + 1, data)}
 
 
 # --------------------------------------------------------------------------
@@ -487,7 +550,8 @@ PHOTO = {
         ),
         "done": "✅ Grazie! La foto e' in moderazione: riceverai qui un messaggio con l'esito.",
         "tip": ("\n\n📎 Telegram l'ha ricevuta come foto compressa (1280 px, senza GPS ne' data). "
-                "La prossima volta inviala come FILE: graffetta → File → scegli la foto."),
+                "La prossima volta inviala come FILE: graffetta → File → scegli la foto. "
+                f"Come fare: {GUIDE['it']}#file"),
         "metric": {
             "ask": ("📏 Vuoi aggiungere informazioni metriche alla foto? Servono per l'MQI: disegni una retta "
                     "o un rettangolo su un elemento di cui conosci la misura. (si/no)"),
@@ -497,7 +561,7 @@ PHOTO = {
                      "di cui conosci la misura (un mattone, un concio, un giunto). Non ritagliarla;\n"
                      "3. inviala. Se vuoi, scrivi la misura nella didascalia (es. «25 cm» o «25 x 6 cm»).\n\n"
                      "La misura vale per il piano del muro: scatta il piu' frontale possibile. "
-                     "Scrivi salta per lasciar perdere."),
+                     f"Scrivi salta per lasciar perdere. Come fare: {GUIDE['it']}#measure"),
             "waiting": "Aspetto la foto con il segno disegnato sopra (oppure scrivi salta).",
             "line": "📏 Ho trovato una retta. Quanto e' lunga? (es. «25 cm»)",
             "rect": "📏 Ho trovato un rettangolo. Quanto misurano base e altezza? (es. «25 x 6 cm»)",
@@ -559,7 +623,8 @@ PHOTO = {
         ),
         "done": "✅ Thank you! The photo is under review: you'll get a message here with the outcome.",
         "tip": ("\n\n📎 Telegram received it as a compressed photo (1280 px, no GPS or date). "
-                "Next time send it as a FILE: paperclip → File → pick the photo."),
+                "Next time send it as a FILE: paperclip → File → pick the photo. "
+                f"How to: {GUIDE['en']}#file"),
         "metric": {
             "ask": ("📏 Would you like to add metric information to the photo? It's for the MQI: you draw a "
                     "line or a rectangle on something whose size you know. (yes/no)"),
@@ -569,7 +634,7 @@ PHOTO = {
                      "know (a brick, a stone block, a joint). Don't crop it;\n"
                      "3. send it. You can write the size in the caption (e.g. \"25 cm\" or \"25 x 6 cm\").\n\n"
                      "The measure holds on the plane of the wall: shoot as square-on as you can. "
-                     "Type skip to leave it."),
+                     f"Type skip to leave it. How to: {GUIDE['en']}#measure"),
             "waiting": "I'm waiting for the photo with the drawing on it (or type skip).",
             "line": "📏 I found a line. How long is it? (e.g. \"25 cm\")",
             "rect": "📏 I found a rectangle. What are its width and height? (e.g. \"25 x 6 cm\")",
@@ -1178,8 +1243,7 @@ def gate(platform, source, text, **kwargs):
             if not choice:
                 return {"action": "handled", "reply": CHOOSE_LANGUAGE}
             queue.set_language(user_id, choice)
-            queue.set_registration(user_id, {"step": 0, "data": {}})
-            return {"action": "handled", "reply": REGISTRATION[choice]["intro"] + "\n\n" + _question(choice, 0)}
+            return _start_registration(user_id, choice)
         return _registration_step(user_id, str(source.get("user_name") or ""), language, text)
 
     code = queue.invite_code()

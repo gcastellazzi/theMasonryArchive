@@ -10,7 +10,9 @@ Due profili [Hermes](https://github.com/NousResearch/hermes-agent), serviti dall
 ## Il percorso di una foto
 
 1. Il contributore apre il bot e scrive il codice d'invito (`python3 tools/intake_queue.py invite` per vederlo o cambiarlo). Finche' non lo scrive riceve una risposta fissa e il modello non viene chiamato: e' l'hook `post_gateway_admission` del plugin.
-2. Si registra (nome, affiliazione, ruolo, consenso a CC BY 4.0 e all'informativa) e invia le foto **come file**, perche' Telegram toglie il GPS alle foto compresse.
+2. Si registra con tre domande (nome e cognome in un messaggio, ruolo, universita' o azienda) e un riepilogo da confermare, che porta anche il consenso a CC BY 4.0 e all'informativa (`correggi` rifa' le domande). Poi invia le foto **come file**, perche' Telegram toglie il GPS alle foto compresse.
+
+Il benvenuto e la fine della registrazione linkano la **guida illustrata**, in italiano (`https://gcastellazzi.github.io/theMasonryArchive/guida/`) o in inglese (`.../guide/`): due pagine del sito non collegate dal menu. A registrazione completata il bot manda anche due figure (invio come file, didascalia). Pagine, figure SVG e PNG per il bot si rigenerano con `python3 tools/make_guide.py` (i PNG li disegna Firefox headless); i testi stanno nello script, in italiano e in inglese.
 3. `masonry_submit_photo` controlla tipo reale, dimensione, duplicati e posizione e mette la foto in quarantena in `incoming/` (fuori da git e dal sito).
 4. L'amministratore accetta o rifiuta (`tools/intake_queue.py`, oppure chiedendolo al bot admin). `apply` fa passare gli accettati da `ingest_photos.py`: nascono record `pending` con il contributore come autore, da catalogare e approvare dal pannello come gli altri.
 5. `notify` avvisa il contributore dell'esito, dallo stesso bot.
