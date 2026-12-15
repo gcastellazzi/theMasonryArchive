@@ -1045,6 +1045,51 @@ def add_answer(user_id: str, submission_id: str, question: str, answer: str) -> 
         return entry
 
 
+def metric_reference(user_id: str, submission_id: str) -> tuple[dict[str, Any], Path, int, int]:
+    """Foto di riferimento per il segno metrico: anteprima orientata e misure dell'originale.
+
+    Il confronto con la foto disegnata si fa sull'anteprima JPEG (la stessa che vede il
+    contributore); la scala si riferisce invece all'originale a piena risoluzione,
+    orientato, di cui si danno larghezza e altezza.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import measure
+
+    key = contributor_key(user_id)
+    entry = next((s for s in load_submissions() if s["id"] == submission_id and s["contributorId"] == key), None)
+    if entry is None:
+        raise IntakeError("not_found", "Non trovo quella foto fra i tuoi invii.")
+    original = INCOMING / entry["file"]
+    preview = preview_jpeg(original)
+    if preview is None:
+        raise IntakeError("unreadable", "Non riesco a leggere la foto originale.")
+    full = INCOMING / "previews" / f"{original.stem}.full.jpg"
+    width, height = measure.image_size(full if full.exists() else original)
+    pw, ph = measure.image_size(preview)
+    # Stesso orientamento dell'anteprima: il lato lungo dell'originale, le proporzioni di quella.
+    long_edge = max(width, height)
+    if pw >= ph:
+        width, height = long_edge, round(long_edge * ph / pw)
+    else:
+        width, height = round(long_edge * pw / ph), long_edge
+    return entry, preview, width, height
+
+
+def set_metric(user_id: str, submission_id: str, metric: dict[str, Any] | None) -> None:
+    """Informazioni metriche confermate dal contributore (None le toglie)."""
+    key = contributor_key(user_id)
+    with locked():
+        submissions = load_submissions()
+        entry = next((s for s in submissions if s["id"] == submission_id and s["contributorId"] == key), None)
+        if entry is None:
+            raise IntakeError("not_found", "Non trovo quella foto fra i tuoi invii.")
+        if metric is None:
+            entry.pop("metric", None)
+        else:
+            entry["metric"] = {**metric, "confirmedAt": now()}
+        _save(INCOMING / "submissions.json", submissions)
+
+
 def get_photo_flow(user_id: str) -> dict[str, Any] | None:
     """Domande in sospeso dopo un invio: provenienza e/o motivo, per quali foto."""
     return _preferences().get(contributor_key(user_id), {}).get("photoFlow")

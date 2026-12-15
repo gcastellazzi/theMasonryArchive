@@ -488,6 +488,37 @@ PHOTO = {
         "done": "✅ Grazie! La foto e' in moderazione: riceverai qui un messaggio con l'esito.",
         "tip": ("\n\n📎 Telegram l'ha ricevuta come foto compressa (1280 px, senza GPS ne' data). "
                 "La prossima volta inviala come FILE: graffetta → File → scegli la foto."),
+        "metric": {
+            "ask": ("📏 Vuoi aggiungere informazioni metriche alla foto? Servono per l'MQI: disegni una retta "
+                    "o un rettangolo su un elemento di cui conosci la misura. (si/no)"),
+            "draw": ("Bene. Questa e' la foto da misurare:\n"
+                     "1. 📎 → Galleria e scegli la STESSA foto (questa volta va bene inviarla come foto);\n"
+                     "2. prima di inviarla tocca ✏️ e traccia una retta, oppure un rettangolo, su un elemento "
+                     "di cui conosci la misura (un mattone, un concio, un giunto). Non ritagliarla;\n"
+                     "3. inviala. Se vuoi, scrivi la misura nella didascalia (es. «25 cm» o «25 x 6 cm»).\n\n"
+                     "La misura vale per il piano del muro: scatta il piu' frontale possibile. "
+                     "Scrivi salta per lasciar perdere."),
+            "waiting": "Aspetto la foto con il segno disegnato sopra (oppure scrivi salta).",
+            "line": "📏 Ho trovato una retta. Quanto e' lunga? (es. «25 cm»)",
+            "rect": "📏 Ho trovato un rettangolo. Quanto misurano base e altezza? (es. «25 x 6 cm»)",
+            "confirm": "Ecco le misure riportate sulla foto: sono corrette? (si/no)",
+            "perspective": ("⚠️ Base e altezza danno scale diverse del {pct}%: forse la foto non e' frontale, "
+                            "o le misure sono scambiate. "),
+            "saved": "✅ Misure salvate con la foto (scala: {scale}).",
+            "retry": "Va bene, rifacciamo: rimanda la foto con il segno, oppure scrivi salta.",
+            "skipped": "Va bene, niente misure.",
+            "errors": {
+                "no_stroke": "Non vedo nessun segno sulla foto: disegna una retta o un rettangolo prima di inviarla.",
+                "shape": "Non riesco a capire il segno: deve essere una sola retta o un solo rettangolo.",
+                "cropped": "La foto e' stata ritagliata: rimandala intera, senza ritagliarla.",
+                "different": "Questa non sembra la stessa foto. Se e' una foto nuova, scrivi salta e rimandala.",
+                "short": "Il segno e' troppo corto: disegnalo piu' lungo.",
+                "unreadable": "Non riesco a leggere la foto: prova a rimandarla.",
+                "no_number": "Non trovo la misura: scrivila in numeri, ad esempio «25 cm».",
+                "count": "Mi servono {want}: ad esempio «{example}».",
+                "range": "Questa misura non sembra plausibile: ricontrollala.",
+            },
+        },
         "errors": {
             "duplicate": "Questa foto e' gia' stata inviata o e' gia' nell'archivio.",
             "not_an_image": "Questo file non e' una foto (JPEG, HEIC, PNG, WebP o TIFF).",
@@ -515,6 +546,37 @@ PHOTO = {
         "done": "✅ Thank you! The photo is under review: you'll get a message here with the outcome.",
         "tip": ("\n\n📎 Telegram received it as a compressed photo (1280 px, no GPS or date). "
                 "Next time send it as a FILE: paperclip → File → pick the photo."),
+        "metric": {
+            "ask": ("📏 Would you like to add metric information to the photo? It's for the MQI: you draw a "
+                    "line or a rectangle on something whose size you know. (yes/no)"),
+            "draw": ("Good. This is the photo to measure:\n"
+                     "1. 📎 → Gallery and pick the SAME photo (this time it's fine to send it as a photo);\n"
+                     "2. before sending, tap ✏️ and draw a line, or a rectangle, on something whose size you "
+                     "know (a brick, a stone block, a joint). Don't crop it;\n"
+                     "3. send it. You can write the size in the caption (e.g. \"25 cm\" or \"25 x 6 cm\").\n\n"
+                     "The measure holds on the plane of the wall: shoot as square-on as you can. "
+                     "Type skip to leave it."),
+            "waiting": "I'm waiting for the photo with the drawing on it (or type skip).",
+            "line": "📏 I found a line. How long is it? (e.g. \"25 cm\")",
+            "rect": "📏 I found a rectangle. What are its width and height? (e.g. \"25 x 6 cm\")",
+            "confirm": "Here are the sizes on the photo: are they right? (yes/no)",
+            "perspective": ("⚠️ Width and height give scales {pct}% apart: the photo may not be square-on, "
+                            "or the sizes may be swapped. "),
+            "saved": "✅ Sizes saved with the photo (scale: {scale}).",
+            "retry": "All right, let's redo it: send the photo with the drawing again, or type skip.",
+            "skipped": "All right, no measurements.",
+            "errors": {
+                "no_stroke": "I can't see any drawing on the photo: draw a line or a rectangle before sending it.",
+                "shape": "I can't make out the drawing: it must be a single line or a single rectangle.",
+                "cropped": "The photo was cropped: send it whole, without cropping.",
+                "different": "This doesn't look like the same photo. If it's a new photo, type skip and send it again.",
+                "short": "The line is too short: draw it longer.",
+                "unreadable": "I can't read the photo: please send it again.",
+                "no_number": "I can't find the size: write it in figures, e.g. \"25 cm\".",
+                "count": "I need {want}: for example \"{example}\".",
+                "range": "That size doesn't look plausible: please check it.",
+            },
+        },
         "errors": {
             "duplicate": "This photo has already been sent or is already in the archive.",
             "not_an_image": "This file is not a photo (JPEG, HEIC, PNG, WebP or TIFF).",
@@ -525,7 +587,10 @@ PHOTO = {
     },
 }
 SKIP = {"salta", "skip", "no", "-", "niente", "nessuna", "none"}
+# Motivo dello scatto che apre la domanda sulle informazioni metriche.
+MQI_RE = re.compile(r"\bmqi\b|qualit|quality|indice di qualit", re.IGNORECASE)
 FLOW_TTL = 24 * 3600  # secondi: oltre, le domande in sospeso decadono
+FLOW_BATCH = 10 * 60  # secondi: foto arrivate entro questo intervallo sono lo stesso invio
 # Testo che Hermes mette al posto della didascalia quando una foto arriva senza.
 _DEFAULT_CAPTION = "What do you see in this image?"
 _ATTACHMENT_RE = re.compile(r"\[Image attached at: ([^\]]+)\]|saved at: ([^\s\]]+?)[.\]]?(?:\s|$)")
@@ -539,12 +604,111 @@ def _message_text(user_message) -> str:
     return str(user_message or "")
 
 
-def _next_question(flow: dict, words: dict) -> str:
+def _next_question(flow: dict, words: dict, show_photo: bool = True) -> str:
     if flow.get("needPosition"):
         return words["askPosition"]
     if flow.get("needNote"):
         return words["askNote"]
+    if flow.get("askMetric"):
+        # La domanda mostra la foto a cui si riferisce, salvo subito dopo l'invio di una sola.
+        media = _submission_preview(flow["askMetric"][0]) if show_photo else None
+        return words["metric"]["ask"] + (f"\n\nMEDIA:{media}" if media else "")
     return ""
+
+
+def _submission_preview(submission_id: str) -> Path | None:
+    entry = next((s for s in queue.load_submissions() if s["id"] == submission_id), None)
+    return queue.preview_jpeg(queue.INCOMING / entry["file"]) if entry else None
+
+
+# --------------------------------------------------------------------------
+# Informazioni metriche (MQI)
+#
+# Dopo un motivo che parla di MQI o qualita' il bot chiede se si vogliono dare
+# misure. Il contributore rimanda la stessa foto con una retta o un rettangolo
+# disegnati sopra (strumento ✏️ di Telegram) e ne scrive la misura; il segno lo
+# riconosce tools/measure.py confrontando le due foto, e la conferma arriva su
+# un'immagine con le quote. Una foto rimandata in questo passo non e' un nuovo
+# contributo. Stati nel photoFlow: askMetric (si/no), awaitDrawing (la foto),
+# awaitMeasure (la misura), confirmMetric (si/no sull'immagine quotata).
+
+def _metric_error(words: dict, code: str, shape_type: str = "line") -> str:
+    errors = words["metric"]["errors"]
+    if code == "count":
+        rect = shape_type == "rect"
+        italian = "base" in words["metric"]["rect"]
+        want = ("base e altezza" if italian else "width and height") if rect else (
+            "una sola misura" if italian else "a single size")
+        return errors["count"].format(want=want, example="25 x 6 cm" if rect else "25 cm")
+    return errors.get(code, errors["unreadable"])
+
+
+def _metric_measured(user_id: str, flow: dict, words: dict, text: str) -> str:
+    """Misura scritta per il segno trovato: immagine quotata e domanda di conferma."""
+    import measure
+
+    pending = flow["awaitMeasure"]
+    try:
+        values = measure.parse_measure(text, pending["shape"]["type"])
+        _, preview, width, height = queue.metric_reference(user_id, pending["id"])
+        data = measure.metric(pending["shape"], values, width, height)
+        out = queue.INCOMING / "previews" / f"{pending['id']}.metric.jpg"
+        measure.render(preview, data, out)
+    except measure.MeasureError as error:
+        flow["at"] = datetime.now(timezone.utc).isoformat()
+        queue.set_photo_flow(user_id, flow)
+        return _metric_error(words, error.code, pending["shape"]["type"])
+    except queue.IntakeError:
+        flow.pop("awaitMeasure", None)
+        queue.set_photo_flow(user_id, _metric_next(flow))
+        return words["metric"]["errors"]["unreadable"]
+    flow.pop("awaitMeasure")
+    flow["confirmMetric"] = {"id": pending["id"], "metric": data}
+    flow["at"] = datetime.now(timezone.utc).isoformat()
+    queue.set_photo_flow(user_id, flow)
+    warning = next((w for w in data["warnings"] if w["code"] == "perspective"), None)
+    prefix = words["metric"]["perspective"].format(pct=round(warning["mismatch"] * 100)) if warning else ""
+    return f"{prefix}{words['metric']['confirm']}\n\nMEDIA:{out}"
+
+
+def _metric_drawing(user_id: str, flow: dict, words: dict, drawn: Path, caption: str) -> str:
+    """Foto con il segno: si riconosce la retta o il rettangolo."""
+    import measure
+
+    submission_id = flow["awaitDrawing"]
+    try:
+        _, preview, _, _ = queue.metric_reference(user_id, submission_id)
+        shape = measure.detect(preview, drawn)
+    except measure.MeasureError as error:
+        flow["at"] = datetime.now(timezone.utc).isoformat()
+        queue.set_photo_flow(user_id, flow)
+        return _metric_error(words, error.code)
+    except queue.IntakeError:
+        flow.pop("awaitDrawing", None)
+        queue.set_photo_flow(user_id, _metric_next(flow))
+        return words["metric"]["errors"]["unreadable"]
+    flow.pop("awaitDrawing")
+    flow["awaitMeasure"] = {"id": submission_id, "shape": shape}
+    flow["at"] = datetime.now(timezone.utc).isoformat()
+    queue.set_photo_flow(user_id, flow)
+    # Misura gia' scritta nella didascalia: si salta la domanda.
+    if caption and re.search(r"\d", caption):
+        return _metric_measured(user_id, flow, words, caption)
+    return words["metric"][shape["type"]]
+
+
+def _metric_next(flow: dict) -> dict | None:
+    """Stato dopo aver chiuso le misure di una foto: la prossima, se ce n'e'."""
+    pending = [k for k in ("needPosition", "needNote", "askMetric", "adminQuestion") if flow.get(k)]
+    return flow if pending else None
+
+
+def _metric_draw_prompt(user_id: str, submission_id: str, words: dict) -> str:
+    try:
+        _, preview, _, _ = queue.metric_reference(user_id, submission_id)
+        return f"{words['metric']['draw']}\n\nMEDIA:{preview}"
+    except queue.IntakeError:
+        return words["metric"]["draw"]
 
 
 def intake_photos(session_id="", user_message=None, sender_id="", platform="", **kwargs):
@@ -559,12 +723,25 @@ def intake_photos(session_id="", user_message=None, sender_id="", platform="", *
     text = _message_text(user_message)
     paths = [a or b for a, b in _ATTACHMENT_RE.findall(text)]
     if not paths:
+        flow = queue.get_photo_flow(user_id) or {}
+        if flow.get("awaitDrawing") and _flow_alive(user_id, flow):
+            words = PHOTO[queue.get_language(user_id) or "it"]
+            _REPLIES[str(session_id)] = words["metric"]["waiting"]
+            return {"context": "The message has already been handled by the system. Reply with just: OK"}
         return None
     # Didascalia = il testo dell'utente, senza le note che Hermes aggiunge sugli allegati.
     caption = re.sub(r"\[(?:The user sent|Image attached)[^\]]*\]", "", text).replace(_DEFAULT_CAPTION, "")
     caption = " ".join(caption.split())
 
     words = PHOTO[queue.get_language(user_id) or "it"]
+    flow = queue.get_photo_flow(user_id) or {}
+    if flow.get("awaitDrawing") and _flow_alive(user_id, flow):
+        # Si aspetta la foto con il segno: non e' un nuovo contributo.
+        drawn = _attachment(paths[0])
+        reply = (_metric_drawing(user_id, flow, words, drawn, caption) if drawn
+                 else words["errors"]["no_attachment"])
+        _REPLIES[str(session_id)] = reply
+        return {"context": "The attached photo has already been handled by the system. Reply with just: OK"}
     accepted, errors, no_gps, previews = [], [], [], []
     for raw in paths:
         source = _attachment(raw)
@@ -589,14 +766,25 @@ def intake_photos(session_id="", user_message=None, sender_id="", platform="", *
 
     parts = []
     if accepted:
-        flow = queue.get_photo_flow(user_id) or {"needPosition": [], "needNote": []}
+        flow = queue.get_photo_flow(user_id) or {}
+        # Le domande su foto di un invio precedente (oltre FLOW_BATCH) si chiudono: la
+        # foto nuova non deve restare in coda dietro a risposte che non arriveranno.
+        # Le foto di uno stesso invio arrivano a pochi secondi l'una dall'altra.
+        asked = flow.get("at")
+        if asked and (datetime.now(timezone.utc) - datetime.fromisoformat(asked)).total_seconds() > FLOW_BATCH:
+            flow = {"adminQuestion": flow["adminQuestion"]} if flow.get("adminQuestion") else {}
+        flow.setdefault("needPosition", [])
+        flow.setdefault("needNote", [])
         flow["needPosition"] = sorted(set(flow.get("needPosition", [])) | set(no_gps))
         if not caption:
             flow["needNote"] = sorted(set(flow.get("needNote", [])) | set(accepted))
+        elif MQI_RE.search(caption):
+            flow["askMetric"] = list(dict.fromkeys(flow.get("askMetric", []) + accepted))
         flow["at"] = datetime.now(timezone.utc).isoformat()
-        queue.set_photo_flow(user_id, flow if (flow["needPosition"] or flow["needNote"]) else None)
+        queue.set_photo_flow(user_id, flow if (flow["needPosition"] or flow["needNote"]
+                                               or flow.get("askMetric") or flow.get("adminQuestion")) else None)
         parts.append(words["received"] if len(accepted) == 1 else words["receivedMany"].format(n=len(accepted)))
-        question = _next_question(flow, words)
+        question = _next_question(flow, words, show_photo=len(accepted) > 1)
         parts.append(question or words["done"])
         if no_gps:
             parts[-1] += words["tip"]
@@ -616,17 +804,40 @@ YES_WORDS = {"si", "sì", "yes", "y", "ok", "okay", "esatto", "giusto", "corrett
 NO_WORDS = {"no", "n", "non e' giusto", "non è giusto", "sbagliato", "errato", "wrong", "nope", "not right"}
 
 
+def _flow_alive(user_id: str, flow: dict) -> bool:
+    """Una domanda di giorni fa non aspetta piu' risposta: il messaggio di oggi e' un'altra cosa."""
+    asked = flow.get("at")
+    if not asked or (datetime.now(timezone.utc) - datetime.fromisoformat(asked)).total_seconds() > FLOW_TTL:
+        queue.set_photo_flow(user_id, None)
+        return False
+    return True
+
+
+def _after_metric(user_id: str, flow: dict, words: dict, message: str) -> dict:
+    """Chiuse le misure di una foto: la prossima domanda, o la conferma finale."""
+    question = _next_question(flow, words)
+    if question:
+        flow["at"] = datetime.now(timezone.utc).isoformat()
+    queue.set_photo_flow(user_id, flow if (question or flow.get("adminQuestion")) else None)
+    return {"action": "handled", "reply": f"{message}\n\n{question or words['done']}"}
+
+
 def _photo_flow_step(user_id: str, text: str):
     flow = queue.get_photo_flow(user_id)
     answer = " ".join((text or "").split())
     if not flow or not answer:
         return None  # nessuna domanda in sospeso, o un'altra foto: al modello
-    # Una domanda di giorni fa non aspetta piu' risposta: il messaggio di oggi e' un'altra cosa.
-    asked = flow.get("at")
-    if not asked or (datetime.now(timezone.utc) - datetime.fromisoformat(asked)).total_seconds() > FLOW_TTL:
-        queue.set_photo_flow(user_id, None)
+    if not _flow_alive(user_id, flow):
         return None
     words = PHOTO[queue.get_language(user_id) or "it"]
+    lowered = answer.lower().strip(".!")
+    if flow.get("awaitDrawing"):
+        # La foto disegnata la raccoglie intake_photos (il portiere non vede gli allegati):
+        # qui solo la rinuncia; il resto (didascalia, domande) passa oltre.
+        if lowered not in SKIP:
+            return None
+        flow.pop("awaitDrawing")
+        return _after_metric(user_id, flow, words, words["metric"]["skipped"])
     reply_prefix = ""
     answered_admin = False
 
@@ -668,12 +879,48 @@ def _photo_flow_step(user_id: str, text: str):
             reply_prefix = words["placeNotFound"] + "\n\n"
     elif flow.get("needNote"):
         if answer.lower().strip(".!") not in SKIP:
+            if MQI_RE.search(answer):
+                flow["askMetric"] = list(dict.fromkeys(flow.get("askMetric", []) + flow["needNote"]))
             for submission_id in flow["needNote"]:
                 try:
                     queue.add_comment(user_id, submission_id, answer)
                 except queue.IntakeError:
                     pass  # foto gia' esaminata nel frattempo: la nota non serve piu'
         flow["needNote"] = []
+    elif flow.get("awaitMeasure"):
+        if lowered in SKIP:
+            flow.pop("awaitMeasure")
+            return _after_metric(user_id, flow, words, words["metric"]["skipped"])
+        return {"action": "handled", "reply": _metric_measured(user_id, flow, words, answer)}
+    elif flow.get("confirmMetric"):
+        pending = flow.pop("confirmMetric")
+        if lowered in YES_WORDS:
+            try:
+                queue.set_metric(user_id, pending["id"], pending["metric"])
+            except queue.IntakeError:
+                pass  # foto tolta nel frattempo
+            mm = pending["metric"]["mmPerPx"]
+            scale = f"1 mm = {1 / mm:.1f} px" if mm < 1 else f"1 px = {mm:.1f} mm"
+            saved = words["metric"]["saved"].format(scale=scale.replace(".", ","))
+            return _after_metric(user_id, flow, words, saved)
+        if lowered in SKIP and lowered not in NO_WORDS:
+            return _after_metric(user_id, flow, words, words["metric"]["skipped"])
+        flow["awaitDrawing"] = pending["id"]
+        flow["at"] = datetime.now(timezone.utc).isoformat()
+        queue.set_photo_flow(user_id, flow)
+        return {"action": "handled", "reply": words["metric"]["retry"]}
+    elif flow.get("askMetric"):
+        submission_id = flow["askMetric"].pop(0)
+        if lowered in YES_WORDS:
+            flow["awaitDrawing"] = submission_id
+            flow["at"] = datetime.now(timezone.utc).isoformat()
+            queue.set_photo_flow(user_id, flow)
+            return {"action": "handled", "reply": _metric_draw_prompt(user_id, submission_id, words)}
+        if lowered not in SKIP and lowered not in NO_WORDS:
+            flow["askMetric"].insert(0, submission_id)
+            flow["at"] = datetime.now(timezone.utc).isoformat()
+            queue.set_photo_flow(user_id, flow)
+            return {"action": "handled", "reply": _next_question(flow, words)}
     elif flow.get("adminQuestion"):
         # Risposta a una domanda dell'admin (/chiedi): resta sulla foto e gli viene inoltrata.
         question = flow.pop("adminQuestion")
