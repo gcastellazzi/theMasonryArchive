@@ -1198,7 +1198,39 @@ def _notify_admin(entry) -> None:
 # Menu dei comandi: Hermes pubblica i suoi ~60 comandi (/model, /yolo…) per tutte le chat,
 # e li riscrive a ogni avvio. Un menu impostato per la singola chat ha la precedenza e
 # Hermes non lo tocca: ai contributori resta solo /new.
-CONTRIB_MENU = [{"command": "new", "description": "Start over / Ricomincia la conversazione"}]
+CONTRIB_MENU = [
+    {"command": "guida", "description": "Guida illustrata in italiano"},
+    {"command": "guide", "description": "Illustrated guide in English"},
+    {"command": "new", "description": "Start over / Ricomincia la conversazione"},
+]
+# Cambia quando cambia il menu: chi l'ha ricevuto in una versione precedente lo riceve di nuovo.
+MENU_VERSION = 2
+
+GUIDE_REPLY = {
+    "it": (
+        "📖 Come contribuire, in breve\n"
+        "1. Codice d'invito, oppure presentati in un messaggio (nome e cognome, ruolo, università o azienda).\n"
+        "2. Registrazione: nome e cognome, ruolo, università o azienda, poi confermi il riepilogo.\n"
+        "3. Invia le foto come FILE: graffetta → File → la foto (conservano GPS e data).\n"
+        "4. Nella didascalia scrivi perche' la invii.\n"
+        "5. Senza GPS: graffetta → Posizione, oppure scrivi l'indirizzo.\n\n"
+        "Guida illustrata completa: {url}"
+    ),
+    "en": (
+        "📖 How to contribute, in short\n"
+        "1. Invitation code, or introduce yourself in one message (full name, role, university or company).\n"
+        "2. Registration: full name, role, university or company, then confirm the summary.\n"
+        "3. Send photos as FILES: paperclip → File → the photo (they keep GPS and date).\n"
+        "4. Use the caption to say why you're sending it.\n"
+        "5. No GPS? Paperclip → Location, or type the address.\n\n"
+        "Full illustrated guide: {url}"
+    ),
+}
+GUIDE_COMMANDS = {"/guida": "it", "/guide": "en"}
+
+
+def guide_reply(language: str) -> str:
+    return GUIDE_REPLY[language].format(url=GUIDE[language]) + "\n" + _guide_media(language)
 
 
 def _set_chat_menu(user_id: str) -> None:
@@ -1215,7 +1247,7 @@ def _set_chat_menu(user_id: str) -> None:
             data = urllib.parse.urlencode({"commands": json.dumps(CONTRIB_MENU),
                                            "scope": json.dumps({"type": "chat", "chat_id": int(user_id)})}).encode()
             urllib.request.urlopen(f"https://api.telegram.org/bot{token}/setMyCommands", data=data, timeout=30)
-            queue._set_preference(user_id, menuSet=True)
+            queue._set_preference(user_id, menuSet=MENU_VERSION)
         except Exception:
             pass  # riprova al prossimo messaggio
 
@@ -1229,8 +1261,14 @@ def gate(platform, source, text, **kwargs):
     if platform != "telegram" or not user_id or source.get("chat_type") in ("group", "forum", "channel"):
         return None
     text = text or ""
-    if not queue._preferences().get(queue.contributor_key(user_id), {}).get("menuSet"):
+    if queue._preferences().get(queue.contributor_key(user_id), {}).get("menuSet") != MENU_VERSION:
         _set_chat_menu(user_id)
+
+    # /guida e /guide valgono per tutti, anche prima del codice d'invito e a meta'
+    # registrazione: non cambiano lo stato, rispondono e basta.
+    command = text.strip().split("@")[0].split(" ")[0].lower()
+    if command in GUIDE_COMMANDS:
+        return {"action": "handled", "reply": guide_reply(GUIDE_COMMANDS[command])}
 
     if queue.is_admitted(user_id):
         if queue.get_contributor(user_id):
@@ -1264,6 +1302,9 @@ def gate(platform, source, text, **kwargs):
 
 def register(ctx) -> None:
     ctx.register_hook("post_gateway_admission", gate)
+    # Anche come comandi, nel caso il gateway li smisti prima del portiere.
+    ctx.register_command("guida", lambda raw: guide_reply("it"), description="Guida illustrata in italiano")
+    ctx.register_command("guide", lambda raw: guide_reply("en"), description="Illustrated guide in English")
     ctx.register_hook("pre_llm_call", intake_photos)
     ctx.register_hook("transform_llm_output", replace_reply)
     for name, handler, description, properties, required in TOOLS:
