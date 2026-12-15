@@ -1088,6 +1088,17 @@ def set_metric(user_id: str, submission_id: str, metric: dict[str, Any] | None) 
         else:
             entry["metric"] = {**metric, "confirmedAt": now()}
         _save(INCOMING / "submissions.json", submissions)
+        record_id = entry.get("recordId") if entry.get("status") == "ingested" else None
+    # Foto gia' nell'archivio: la metrica va anche nel record (come la posizione).
+    if record_id:
+        records = _load(RECORDS, [])
+        for record in records:
+            if record["id"] == record_id:
+                if metric is None:
+                    record.pop("metric", None)
+                else:
+                    record["metric"] = entry["metric"]
+        RECORDS.write_text(json.dumps(records, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def get_photo_flow(user_id: str) -> dict[str, Any] | None:

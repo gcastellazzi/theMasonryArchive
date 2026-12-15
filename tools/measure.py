@@ -216,35 +216,52 @@ def classify(points: list[tuple[int, int]], width: int, height: int) -> dict[str
         return {"type": "line", "points": [[round(x / width, 5), round(y / height, 5)] for x, y in ends],
                 "thickness": round(thickness / max(width, height), 5)}
 
-    thickness = len(points) / max(2 * (a + b), 1)
-    # Rettangolo: il tratto deve stare sul perimetro, non riempire l'interno o
-    # disegnare una curva. Si misura la distanza di ogni pixel dal bordo.
+    # Non e' una retta, quindi e' un rettangolo. A mano i lati sporgono oltre gli
+    # angoli: invece del rettangolo che contiene tutto il tratto, i lati si cercano
+    # dove il tratto si addensa (i picchi della distribuzione lungo i due assi).
     c, s = math.cos(angle), math.sin(angle)
-    tol = max(thickness * 1.5, 0.04 * b, 3)
-    near = 0
-    for x, y in points:
-        u = (x - cx) * c + (y - cy) * s
-        v = -(x - cx) * s + (y - cy) * c
-        if min(a / 2 - abs(u), b / 2 - abs(v)) <= tol:
-            near += 1
-    # E deve coprire i quattro lati: si campiona il perimetro.
-    occupied = {(x // 4, y // 4) for x, y in points}
+    uv = [((x - cx) * c + (y - cy) * s, -(x - cx) * s + (y - cy) * c) for x, y in points]
+    thickness = len(points) / max(2 * (a + b), 1)
+    u0, u1 = _side_peaks([u for u, _ in uv], a, thickness)
+    v0, v1 = _side_peaks([v for _, v in uv], b, thickness)
+    ra, rb = u1 - u0, v1 - v0
+    rcx = cx + ((u0 + u1) / 2) * c - ((v0 + v1) / 2) * s
+    rcy = cy + ((u0 + u1) / 2) * s + ((v0 + v1) / 2) * c
+
+    # Quanto il rettangolo trovato spiega il tratto: pixel vicini al perimetro e
+    # perimetro coperto dal tratto. Sotto soglia si chiede conferma, non si rifiuta.
+    tol = max(thickness * 1.5, 0.04 * rb, 3)
+    near = sum(1 for u, v in uv
+               if min(abs(abs(u - (u0 + u1) / 2) - ra / 2), abs(abs(v - (v0 + v1) / 2) - rb / 2)) <= tol
+               and abs(u - (u0 + u1) / 2) <= ra / 2 + tol and abs(v - (v0 + v1) / 2) <= rb / 2 + tol)
+    occupied = {(int(x) // 4, int(y) // 4) for x, y in points}
+    corners = _corners(rcx, rcy, ra, rb, angle)
     samples = covered = 0
-    for corner_from, corner_to in zip(_corners(cx, cy, a - thickness, b - thickness, angle),
-                                      _corners(cx, cy, a - thickness, b - thickness, angle)[1:]
-                                      + _corners(cx, cy, a - thickness, b - thickness, angle)[:1]):
+    for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1]):
         for t in [i / 20 for i in range(20)]:
-            px = corner_from[0] + (corner_to[0] - corner_from[0]) * t
-            py = corner_from[1] + (corner_to[1] - corner_from[1]) * t
+            gx, gy = int(x1 + (x2 - x1) * t) // 4, int(y1 + (y2 - y1) * t) // 4
             samples += 1
-            gx, gy = int(px) // 4, int(py) // 4
             if any((gx + dx, gy + dy) in occupied for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2)):
                 covered += 1
-    if near / len(points) < 0.85 or covered / samples < 0.8:
-        raise MeasureError("shape", "il segno non e' ne' una retta ne' un rettangolo")
-    inner = _corners(cx, cy, a - thickness, b - thickness, angle)
-    return {"type": "rect", "points": [[round(x / width, 5), round(y / height, 5)] for x, y in _order(inner)],
-            "thickness": round(thickness / max(width, height), 5)}
+    confident = near / len(points) >= 0.85 and covered / samples >= 0.8
+    return {"type": "rect", "points": [[round(x / width, 5), round(y / height, 5)] for x, y in _order(corners)],
+            "thickness": round(thickness / max(width, height), 5), "confident": confident}
+
+
+def _side_peaks(values: list[float], span: float, thickness: float) -> tuple[float, float]:
+    """Le due posizioni (una per meta') dove il tratto si concentra: i due lati paralleli."""
+    lo = min(values)
+    bins: dict[int, int] = {}
+    for value in values:
+        k = int(value - lo)
+        bins[k] = bins.get(k, 0) + 1
+    size = int(max(values) - lo) + 1
+    radius = max(1, int(thickness))
+    smooth = [sum(bins.get(k + d, 0) for d in range(-radius, radius + 1)) for k in range(size)]
+    half = size // 2
+    first = max(range(0, max(half, 1)), key=lambda k: smooth[k])
+    second = max(range(half, size), key=lambda k: smooth[k]) if size > 1 else first
+    return lo + first, lo + second
 
 
 def _order(corners: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -370,14 +387,15 @@ def render(image: Path, data: dict[str, Any], out: Path, size: int = 1280) -> Pa
             nx, ny = -nx, -ny
         push = font * 1.1
         labels = [((x1 + x2) / 2 + nx / norm * push, (y1 + y2) / 2 + ny / norm * push,
-                   _label(shape["measures"][0]["mm"]))]
+                   _label(shape["measures"][0]["mm"]))] if shape.get("measures") else []
     else:
         draw.append("polygon " + " ".join(f"{x:.1f},{y:.1f}" for x, y in pts))
         horizontal_first = abs(pts[1][0] - pts[0][0]) >= abs(pts[1][1] - pts[0][1])
         base_edge = (pts[0], pts[1]) if horizontal_first else (pts[1], pts[2])
         side_edge = (pts[1], pts[2]) if horizontal_first else (pts[0], pts[1])
         labels = []
-        for edge, measure in ((base_edge, shape["measures"][0]), (side_edge, shape["measures"][1])):
+        measures = shape.get("measures") or []
+        for edge, measure in zip((base_edge, side_edge), measures):
             (ax, ay), (bx, by) = edge
             # Quota fuori dal rettangolo, dalla parte del lato quotato.
             mx, my = (ax + bx) / 2, (ay + by) / 2
@@ -399,14 +417,20 @@ def render(image: Path, data: dict[str, Any], out: Path, size: int = 1280) -> Pa
         geometry = f"{x - w / 2:+.0f}{y - h / 2:+.0f}"
         command += ["-undercolor", "#000000b0", "-fill", "#ffd400", "-gravity", "center",
                     "-annotate", geometry, f" {text} "]
-    scale_px = data["mmPerPx"]
-    footer = f" scala: 1 px = {scale_px:.3f} mm ({data['imageWidth']}×{data['imageHeight']} px) ".replace(".", ",")
-    command += ["-gravity", "south", "-pointsize", str(round(font * 0.7)), "-annotate", "+0+8", footer,
-                "-quality", "85", str(out)]
+    if data.get("mmPerPx"):
+        footer = (f" scala: 1 px = {data['mmPerPx']:.3f} mm "
+                  f"({data['imageWidth']}×{data['imageHeight']} px) ").replace(".", ",")
+        command += ["-gravity", "south", "-pointsize", str(round(font * 0.7)), "-annotate", "+0+8", footer]
+    command += ["-quality", "85", str(out)]
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
         raise MeasureError("render", result.stderr.strip()[:200])
     return out
+
+
+def render_shape(image: Path, shape: dict[str, Any], out: Path) -> Path:
+    """Solo il segno riconosciuto, senza quote: per chiedere se e' quello giusto."""
+    return render(image, {"shapes": [shape]}, out)
 
 
 # --- CLI ---------------------------------------------------------------------
