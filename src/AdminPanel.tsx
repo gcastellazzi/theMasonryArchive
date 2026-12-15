@@ -150,8 +150,15 @@ export function AdminPanel({
   const [filter, setFilter] = useState<Filter>(
     initialSelectedId ? 'all' : (resume?.filter ?? 'todo'),
   );
+  // Senza link e senza punto di ripresa si apre la prima foto da catalogare,
+  // non la prima dell'archivio: con il filtro vuoto si vede il messaggio
+  // "nessuna foto", invece di una foto approvata che sembra in attesa.
   const [selectedId, setSelectedId] = useState(
-    initialSelectedId ?? resume?.id ?? initialRecords[0]?.id ?? '',
+    () =>
+      initialSelectedId ??
+      resume?.id ??
+      initialRecords.find((record) => missingFields(record).length > 0)?.id ??
+      '',
   );
   const [lastPosition, setLastPosition] = useState(() =>
     readJson<LastPosition>(LAST_POSITION_KEY),
@@ -259,7 +266,7 @@ export function AdminPanel({
           ? suggestedIds.has(record.id)
           : next === 'all' || record.status === next,
     );
-    if (first) setSelectedId(first.id);
+    setSelectedId(first?.id ?? '');
   }
 
   function update(id: string, patch: Partial<MasonryRecord>) {
@@ -483,7 +490,8 @@ export function AdminPanel({
   /** Passa alla foto successiva ancora da catalogare. */
   function advance() {
     const queue = visible.filter((record) => record.id !== selected?.id);
-    if (queue.length) setSelectedId(queue[0].id);
+    // Finita la coda si resta sul messaggio di filtro vuoto, non sull'ultima foto.
+    setSelectedId(queue[0]?.id ?? '');
   }
 
   function approve(record: MasonryRecord) {
