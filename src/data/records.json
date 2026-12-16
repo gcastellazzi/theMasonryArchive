@@ -22347,6 +22347,198 @@
     "sourceHash": "0611521c7ee64373707b737da279b1e8ce6b9713"
   },
   {
+    "id": "sasso-marconi-e10242",
+    "title": "",
+    "period": "",
+    "technique": "",
+    "element": "",
+    "material": "",
+    "tags": [],
+    "notes": "Mqi",
+    "status": "pending",
+    "hasAlotiaJson": false,
+    "alotiaJsonUrl": "",
+    "license": "CC BY 4.0",
+    "location": "Sasso Marconi",
+    "county": "Bologna",
+    "state": "Emilia-Romagna",
+    "country": "Italy",
+    "countryCode": "IT",
+    "lat": 44.38576,
+    "lng": 11.23845,
+    "altitude": null,
+    "bearing": null,
+    "capturedAt": null,
+    "camera": null,
+    "width": 1280,
+    "height": 960,
+    "author": "Giovanni Castellazzi",
+    "affiliation": "University of Bologna",
+    "image": "images/sasso-marconi-e10242_1600.webp",
+    "thumbnail": "images/sasso-marconi-e10242_480.webp",
+    "strip": "images/sasso-marconi-e10242_160.webp",
+    "sourceFile": "62d3853ff209.jpg",
+    "sourceHash": "e10242797ad75caed1fd7fceffc4c02315d8785a",
+    "metric": {
+      "unit": "mm",
+      "mmPerPx": 2.354893,
+      "imageWidth": 1280,
+      "imageHeight": 960,
+      "shapes": [
+        {
+          "type": "rect",
+          "points": [
+            [
+              0.81924,
+              0.48581
+            ],
+            [
+              0.94797,
+              0.49471
+            ],
+            [
+              0.94691,
+              0.52202
+            ],
+            [
+              0.81818,
+              0.51312
+            ]
+          ],
+          "measures": [
+            {
+              "label": "base",
+              "mm": 400.0,
+              "px": 165.0
+            },
+            {
+              "label": "height",
+              "mm": 60.0,
+              "px": 26.3
+            }
+          ]
+        }
+      ],
+      "warnings": [],
+      "confirmedAt": "2026-12-15T10:21:36+00:00"
+    },
+    "mqi": {
+      "panel": "MQI-2026-12-15-31ea",
+      "view": "front"
+    }
+  },
+  {
+    "id": "santarcangelo-di-romagna-726a02",
+    "title": "",
+    "period": "",
+    "technique": "",
+    "element": "",
+    "material": "",
+    "tags": [],
+    "notes": "Mqi",
+    "status": "pending",
+    "hasAlotiaJson": false,
+    "alotiaJsonUrl": "",
+    "license": "CC BY 4.0",
+    "location": "Santarcangelo di Romagna",
+    "county": "Rimini",
+    "state": "Emilia-Romagna",
+    "country": "Italy",
+    "countryCode": "IT",
+    "lat": 44.06364,
+    "lng": 12.44471,
+    "altitude": null,
+    "bearing": null,
+    "capturedAt": null,
+    "camera": null,
+    "width": 960,
+    "height": 1280,
+    "author": "Giovanni Castellazzi",
+    "affiliation": "University of Bologna",
+    "image": "images/santarcangelo-di-romagna-726a02_1600.webp",
+    "thumbnail": "images/santarcangelo-di-romagna-726a02_480.webp",
+    "strip": "images/santarcangelo-di-romagna-726a02_160.webp",
+    "sourceFile": "8285df503cff.jpg",
+    "sourceHash": "726a02ec8c372afd59a0042c6fc194a477609664"
+  },
+  {
+    "id": "santarcangelo-di-romagna-0f1afd",
+    "title": "",
+    "period": "",
+    "technique": "",
+    "element": "",
+    "material": "",
+    "tags": [],
+    "notes": "Mqi",
+    "status": "pending",
+    "hasAlotiaJson": false,
+    "alotiaJsonUrl": "",
+    "license": "CC BY 4.0",
+    "location": "Santarcangelo di Romagna",
+    "county": "Rimini",
+    "state": "Emilia-Romagna",
+    "country": "Italy",
+    "countryCode": "IT",
+    "lat": 44.06364,
+    "lng": 12.44471,
+    "altitude": null,
+    "bearing": null,
+    "capturedAt": null,
+    "camera": null,
+    "width": 1280,
+    "height": 960,
+    "author": "Giovanni Castellazzi",
+    "affiliation": "University of Bologna",
+    "image": "images/santarcangelo-di-romagna-0f1afd_1600.webp",
+    "thumbnail": "images/santarcangelo-di-romagna-0f1afd_480.webp",
+    "strip": "images/santarcangelo-di-romagna-0f1afd_160.webp",
+    "sourceFile": "0816d8c0268e.jpg",
+    "sourceHash": "0f1afd8cb435c5400b30840a481bec611bac09e2",
+    "metric": {
+      "unit": "mm",
+      "mmPerPx": 1.701078,
+      "imageWidth": 1280,
+      "imageHeight": 960,
+      "shapes": [
+        {
+          "type": "rect",
+          "points": [
+            [
+              0.73777,
+              0.48324
+            ],
+            [
+              0.95057,
+              0.49131
+            ],
+            [
+              0.94885,
+              0.57201
+            ],
+            [
+              0.73605,
+              0.56394
+            ]
+          ],
+          "measures": [
+            {
+              "label": "base",
+              "mm": 470.0,
+              "px": 272.5
+            },
+            {
+              "label": "height",
+              "mm": 130.0,
+              "px": 77.5
+            }
+          ]
+        }
+      ],
+      "warnings": [],
+      "confirmedAt": "2026-12-15T10:17:00+00:00"
+    }
+  },
+  {
     "id": "rome-e3f801",
     "title": "Mixed brick and rubble wall with ivy",
     "period": "",
@@ -23512,11 +23704,10 @@
     "period": "",
     "technique": "Brick masonry",
     "element": "Corner",
-    "material": "Clay brick and lime mortar",
+    "material": "Clay brick and cementitious mortar",
     "tags": [
       "brickwork",
       "corner",
-      "lime mortar",
       "weathering",
       "texture"
     ],

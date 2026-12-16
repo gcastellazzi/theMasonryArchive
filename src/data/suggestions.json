@@ -72543,5 +72543,287 @@
     "kind": "tag",
     "value": "mortar",
     "reviewedAt": "2026-12-14T21:43:07.920Z"
+  },
+  {
+    "recordId": "sasso-marconi-e10242",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The image shows a wall composed of an outer layer of irregular stones and an inner core of brick, with visible mortar joints and a window opening. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:28+00:00",
+    "status": "pending",
+    "id": "ai-sasso-marconi-e10242-title",
+    "kind": "text",
+    "field": "title",
+    "value": "Mixed stone and brick wall with window opening"
+  },
+  {
+    "recordId": "sasso-marconi-e10242",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The image shows a wall composed of an outer layer of irregular stones and an inner core of brick, with visible mortar joints and a window opening. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:28+00:00",
+    "status": "pending",
+    "id": "ai-sasso-marconi-e10242-element",
+    "kind": "text",
+    "field": "element",
+    "value": "Wall"
+  },
+  {
+    "recordId": "sasso-marconi-e10242",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The image shows a wall composed of an outer layer of irregular stones and an inner core of brick, with visible mortar joints and a window opening. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:28+00:00",
+    "status": "pending",
+    "id": "ai-sasso-marconi-e10242-technique",
+    "kind": "text",
+    "field": "technique",
+    "value": "Two-leaf masonry with rubble core"
+  },
+  {
+    "recordId": "sasso-marconi-e10242",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The image shows a wall composed of an outer layer of irregular stones and an inner core of brick, with visible mortar joints and a window opening. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:28+00:00",
+    "status": "pending",
+    "id": "ai-sasso-marconi-e10242-material",
+    "kind": "text",
+    "field": "material",
+    "value": "Mixed stone and brick with lime mortar"
+  },
+  {
+    "recordId": "sasso-marconi-e10242",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The image shows a wall composed of an outer layer of irregular stones and an inner core of brick, with visible mortar joints and a window opening. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:28+00:00",
+    "status": "pending",
+    "id": "ai-sasso-marconi-e10242-tag-mixed-masonry",
+    "kind": "tag",
+    "value": "mixed masonry"
+  },
+  {
+    "recordId": "sasso-marconi-e10242",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The image shows a wall composed of an outer layer of irregular stones and an inner core of brick, with visible mortar joints and a window opening. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:28+00:00",
+    "status": "pending",
+    "id": "ai-sasso-marconi-e10242-tag-rubble",
+    "kind": "tag",
+    "value": "rubble"
+  },
+  {
+    "recordId": "sasso-marconi-e10242",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The image shows a wall composed of an outer layer of irregular stones and an inner core of brick, with visible mortar joints and a window opening. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:28+00:00",
+    "status": "pending",
+    "id": "ai-sasso-marconi-e10242-tag-window",
+    "kind": "tag",
+    "value": "window"
+  },
+  {
+    "recordId": "sasso-marconi-e10242",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The image shows a wall composed of an outer layer of irregular stones and an inner core of brick, with visible mortar joints and a window opening. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:28+00:00",
+    "status": "pending",
+    "id": "ai-sasso-marconi-e10242-tag-brickwork",
+    "kind": "tag",
+    "value": "brickwork"
+  },
+  {
+    "recordId": "sasso-marconi-e10242",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The image shows a wall composed of an outer layer of irregular stones and an inner core of brick, with visible mortar joints and a window opening. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:28+00:00",
+    "status": "pending",
+    "id": "ai-sasso-marconi-e10242-tag-stonework",
+    "kind": "tag",
+    "value": "stonework"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-726a02",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall is constructed from irregularly shaped stones laid without consistent horizontal courses, with visible mortar joints and significant moss growth indicating age and exposure. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:30+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-726a02-title",
+    "kind": "text",
+    "field": "title",
+    "value": "Rubble stone wall with moss growth and metal gate"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-726a02",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall is constructed from irregularly shaped stones laid without consistent horizontal courses, with visible mortar joints and significant moss growth indicating age and exposure. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:30+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-726a02-element",
+    "kind": "text",
+    "field": "element",
+    "value": "Wall"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-726a02",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall is constructed from irregularly shaped stones laid without consistent horizontal courses, with visible mortar joints and significant moss growth indicating age and exposure. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:30+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-726a02-technique",
+    "kind": "text",
+    "field": "technique",
+    "value": "Uncoursed rubble masonry"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-726a02",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall is constructed from irregularly shaped stones laid without consistent horizontal courses, with visible mortar joints and significant moss growth indicating age and exposure. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:30+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-726a02-material",
+    "kind": "text",
+    "field": "material",
+    "value": "Mixed stone and brick with lime mortar"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-726a02",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall is constructed from irregularly shaped stones laid without consistent horizontal courses, with visible mortar joints and significant moss growth indicating age and exposure. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:30+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-726a02-tag-rubble",
+    "kind": "tag",
+    "value": "rubble"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-726a02",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall is constructed from irregularly shaped stones laid without consistent horizontal courses, with visible mortar joints and significant moss growth indicating age and exposure. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:30+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-726a02-tag-wall",
+    "kind": "tag",
+    "value": "wall"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-726a02",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall is constructed from irregularly shaped stones laid without consistent horizontal courses, with visible mortar joints and significant moss growth indicating age and exposure. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:30+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-726a02-tag-weathering",
+    "kind": "tag",
+    "value": "weathering"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-726a02",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall is constructed from irregularly shaped stones laid without consistent horizontal courses, with visible mortar joints and significant moss growth indicating age and exposure. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:30+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-726a02-tag-interior",
+    "kind": "tag",
+    "value": "interior"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-726a02",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall is constructed from irregularly shaped stones laid without consistent horizontal courses, with visible mortar joints and significant moss growth indicating age and exposure. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:30+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-726a02-tag-mortar",
+    "kind": "tag",
+    "value": "mortar"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-0f1afd",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall clearly shows alternating layers of rough stone rubble and rectangular brick units bonded with lime mortar, consistent with two-leaf construction; no definitive dating features are visible. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:32+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-0f1afd-title",
+    "kind": "text",
+    "field": "title",
+    "value": "Mixed stone and brick rubble wall with lime mortar"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-0f1afd",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall clearly shows alternating layers of rough stone rubble and rectangular brick units bonded with lime mortar, consistent with two-leaf construction; no definitive dating features are visible. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:32+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-0f1afd-element",
+    "kind": "text",
+    "field": "element",
+    "value": "Wall"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-0f1afd",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall clearly shows alternating layers of rough stone rubble and rectangular brick units bonded with lime mortar, consistent with two-leaf construction; no definitive dating features are visible. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:32+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-0f1afd-technique",
+    "kind": "text",
+    "field": "technique",
+    "value": "Two-leaf masonry with rubble core"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-0f1afd",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall clearly shows alternating layers of rough stone rubble and rectangular brick units bonded with lime mortar, consistent with two-leaf construction; no definitive dating features are visible. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:32+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-0f1afd-material",
+    "kind": "text",
+    "field": "material",
+    "value": "Mixed stone and brick with lime mortar"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-0f1afd",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall clearly shows alternating layers of rough stone rubble and rectangular brick units bonded with lime mortar, consistent with two-leaf construction; no definitive dating features are visible. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:32+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-0f1afd-tag-rubble",
+    "kind": "tag",
+    "value": "rubble"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-0f1afd",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall clearly shows alternating layers of rough stone rubble and rectangular brick units bonded with lime mortar, consistent with two-leaf construction; no definitive dating features are visible. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:32+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-0f1afd-tag-mixed-masonry",
+    "kind": "tag",
+    "value": "mixed masonry"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-0f1afd",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall clearly shows alternating layers of rough stone rubble and rectangular brick units bonded with lime mortar, consistent with two-leaf construction; no definitive dating features are visible. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:32+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-0f1afd-tag-lime-mortar",
+    "kind": "tag",
+    "value": "lime mortar"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-0f1afd",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall clearly shows alternating layers of rough stone rubble and rectangular brick units bonded with lime mortar, consistent with two-leaf construction; no definitive dating features are visible. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:32+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-0f1afd-tag-irregular-masonry",
+    "kind": "tag",
+    "value": "irregular masonry"
+  },
+  {
+    "recordId": "santarcangelo-di-romagna-0f1afd",
+    "author": "Hermes · qwen3.5:9b",
+    "rationale": "The wall clearly shows alternating layers of rough stone rubble and rectangular brick units bonded with lime mortar, consistent with two-leaf construction; no definitive dating features are visible. (confidence 0.85)",
+    "submittedAt": "2026-12-16T12:55:32+00:00",
+    "status": "pending",
+    "id": "ai-santarcangelo-di-romagna-0f1afd-tag-weathering",
+    "kind": "tag",
+    "value": "weathering"
   }
 ]
